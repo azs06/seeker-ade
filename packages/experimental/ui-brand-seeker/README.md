@@ -25,7 +25,7 @@ This package shows the Seeker ADE name and a placeholder dolphin mark in the Web
 
 Start the Web UI with the ADE overlay, which inserts this row and disables `ui-brand-official`. The sidebar then shows the dolphin and the name **Seeker ADE**, the collapsed sidebar shows the dolphin, and the blank home shows the dolphin in place of the fish. The mark is drawn in the current text color, so it follows the light and dark themes.
 
-The browser tab title is set at build time. Build the client with `DSH_CLIENT_TITLE='Seeker ADE' pnpm run build:artifacts` to show the name in the tab; a build without that variable shows `DSH Local Build`.
+The browser tab title is set at build time. From a source checkout, `pnpm seeker build` builds the client with the name in the tab; a build without that variable shows `DSH Local Build`.
 
 -----
 
@@ -65,7 +65,7 @@ None; this package neither assembles nor sends a provider request.
 
 - **Placeholder artwork** — the dolphin is a simple single-color drawing meant to be replaced by final artwork.
 - **The browser title and icons are separate** — the title comes from `DSH_CLIENT_TITLE` at build time; the favicon and install icons are files in `apps/web/public`, and the app icons are rendered from `apps/desktop/resources/icon.svg`.
-- **Installer banners are unchanged** — the Windows installer pages still use the upstream brand bitmaps in `apps/desktop/installer/assets`.
+- **Installer banners are separate files** — the Windows installer pages use the bitmaps in `apps/desktop/installer/assets`, which carry the same placeholder dolphin and must be redrawn with the final artwork.
 
 <a id="dev-note"></a>
 ### Dev Note

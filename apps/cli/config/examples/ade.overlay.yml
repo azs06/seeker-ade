@@ -2,9 +2,11 @@
 # Client Protocol: Claude Code, Codex, pi, and opencode become model routes
 # through @deepseek-ai/dsh-llm-acp, new Sessions default to Claude Code with
 # the lean `ade` preset, the Seeker ADE brand replaces the official one, and rows that only serve direct model providers,
-# DeepSeek accounts, uploads, or telemetry are disabled. Each agent must be
+# DeepSeek accounts, uploads, telemetry, or the Harness agent's own tools are
+# disabled. Each agent must be
 # installed and signed in separately. Delete a `disabled: true` row to bring
-# that plugin back. Guide: docs/user/guide/ade.md.
+# that plugin back. `pnpm seeker` applies this overlay with DSH_HOME at
+# ~/.seeker. Guide: docs/user/guide/ade.md.
 - insert:
     - id: llm-acp
       name: '@deepseek-ai/dsh-llm-acp'
@@ -101,4 +103,21 @@
 # ACP routes refuse auxiliary requests, so model-written titles always fall
 # back to the first words of the first prompt.
 - id: session-title-llm
+  disabled: true
+
+# Settings pages, Session panel sections, and Computer Use for the Harness
+# agent loop's own tools; an ACP agent runs its own tools, so these stay empty.
+- id: ui-settings-shell
+  disabled: true
+- id: ui-settings-agent-loop
+  disabled: true
+- id: ui-settings-subagent
+  disabled: true
+- id: ui-subagent
+  disabled: true
+- id: ui-agent-team
+  disabled: true
+- id: ui-cua
+  disabled: true
+- id: cua-runtime
   disabled: true

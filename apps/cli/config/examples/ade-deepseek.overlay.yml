@@ -1,0 +1,41 @@
+# Opt-in companion to ade.overlay.yml: brings back DeepSeek Harness's own
+# agent with a DeepSeek API key. DeepSeek models return to the model picker,
+# the Models settings page returns for the key, and the settings pages,
+# Session panel sections, and Computer Use that the agent's tools use return.
+# Apply it after ade.overlay.yml:
+#   pnpm seeker --patch apps/cli/config/examples/ade-deepseek.overlay.yml
+# A DeepSeek Session needs a preset with tools, such as Standard; the ADE
+# preset has none. Telemetry, feedback, session-log uploads, the DeepSeek
+# account, and DeepSeek web search stay off. Guide: docs/user/guide/ade.md.
+
+# The DeepSeek API-key route, its key resolution, and its request registry.
+- id: llm-deepseek
+  disabled: false
+- id: deepseek-auth
+  disabled: false
+- id: deepseek-llm-api-extensions
+  disabled: false
+- id: ui-settings-models
+  disabled: false
+
+# The Harness agent's tool settings, Session panel sections, and Computer Use.
+- id: ui-settings-shell
+  disabled: false
+- id: ui-settings-agent-loop
+  disabled: false
+- id: ui-settings-subagent
+  disabled: false
+- id: ui-subagent
+  disabled: false
+- id: ui-agent-team
+  disabled: false
+- id: ui-cua
+  disabled: !!js "process.platform !== 'darwin' && process.platform !== 'win32'"
+- id: cua-runtime
+  disabled: false
+
+# The Models page shows a first-run preview notice about DeepSeek Harness
+# releases; this records it as read. The plugin has no other setting.
+- id: ui-settings-general
+  config:
+    welcomeNoticeVersion: 2026-09-28.1

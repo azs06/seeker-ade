@@ -32,11 +32,13 @@ Seeker ADE runs from a repository checkout. Install `Node.js` and `pnpm` in the 
 git clone https://github.com/azs06/seeker-ade.git
 cd seeker-ade
 pnpm install
-DSH_CLIENT_TITLE='Seeker ADE' pnpm run build
-pnpm dsh web --patch apps/cli/config/examples/ade.overlay.yml
+pnpm seeker build
+pnpm seeker
 ```
 
-`pnpm run build` prepares the repository artifacts; `DSH_CLIENT_TITLE` puts the name in the browser tab. `pnpm dsh web` starts the Web UI at `http://127.0.0.1:3080` by default and opens it in the default browser. Pass `--no-open` to run the server without opening a browser.
+`pnpm seeker build` prepares the repository artifacts with **Seeker ADE** as the browser tab title. `pnpm seeker` starts the Web UI with the ADE overlay at `http://127.0.0.1:3080` by default and opens it in the default browser; arguments after it go to `dsh web`, so `pnpm seeker --no-open` runs the server without opening a browser. Seeker ADE keeps its Sessions, sign-ins, and profiles in `~/.seeker`, so it runs beside a DeepSeek Harness installation, which uses `~/.dsh`, without sharing either; set `DSH_HOME` to use another folder.
+
+To also use DeepSeek models through DeepSeek Harness's own agent, add the opt-in DeepSeek overlay with `pnpm seeker --patch apps/cli/config/examples/ade-deepseek.overlay.yml` and enter a DeepSeek API key under **Settings** > **Models**; the [guide](docs/user/guide/ade.md#add-the-deepseek-agent) lists what it turns back on and what DeepSeek requests carry.
 
 ## Community and support
 

@@ -2,6 +2,7 @@
  * The ADE example overlay edits only rows the Web bundles declare, so a
  * renamed bundle row cannot turn one of its `disabled: true` entries into a
  * silently skipped patch, and its user guide lists exactly the rows it disables.
+ * The opt-in DeepSeek overlay only re-enables rows the ADE overlay disables.
  */
 
 import { readFileSync } from 'node:fs'
@@ -13,6 +14,7 @@ import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
 
 const root = resolve(import.meta.dirname, '../../..')
 const overlay = resolve(root, 'apps/cli/config/examples/ade.overlay.yml')
+const deepseekOverlay = resolve(root, 'apps/cli/config/examples/ade-deepseek.overlay.yml')
 const bundles = ['packages/bundle/base', 'packages/bundle/web-app']
 
 interface Row { id?: unknown; config?: unknown; insert?: unknown }
@@ -65,5 +67,18 @@ describe('ADE example overlay', () => {
     const table = readFileSync(resolve(root, 'docs/user/guide/ade.md'), 'utf8').split('\n').filter(line => line.startsWith('| '))
     const listed = table.flatMap(line => [...line.matchAll(/`([a-z0-9-]+)`/g)].map(match => match[1]))
     expect(new Set(listed)).toEqual(new Set(disabled))
+  })
+
+  it('re-enables in the DeepSeek overlay only rows it disables', () => {
+    const deepseek = loadOverlayPatches('ade-deepseek-overlay-test', deepseekOverlay)
+    expect(deepseek.filter(patch => patch.insert !== undefined)).toEqual([])
+    const reenabled = deepseek.filter(patch => patch.disabled !== undefined).map(patch => patch.id)
+    expect(reenabled.filter(id => id === undefined || !disabled.includes(id))).toEqual([])
+    expect(reenabled).toEqual(expect.arrayContaining(['llm-deepseek', 'ui-settings-models', 'ui-subagent', 'cua-runtime']))
+    const configured = deepseek.filter(patch => patch.disabled === undefined)
+    expect(configured.map(patch => patch.id)).toEqual(['ui-settings-general'])
+    const notice = configured[0]?.config as Record<string, unknown> | undefined
+    expect(Object.keys(notice ?? {})).toEqual(['welcomeNoticeVersion'])
+    expect(typeof notice?.welcomeNoticeVersion).toBe('string')
   })
 })

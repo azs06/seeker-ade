@@ -6,7 +6,7 @@ description: "Use the Web UI as the front end for Claude Code, Codex, pi, and op
 
 ## Summary
 
-The [ADE overlay](../../../apps/cli/config/examples/ade.overlay.yml) turns the `web` profile into a front end for coding agents that speak the Agent Client Protocol (ACP). Claude Code, Codex, pi, and opencode appear in the model picker. New Sessions start with Claude Code and the lean **ADE** mode. The Seeker ADE name and dolphin mark replace the official brand, and plugins for direct model providers, DeepSeek accounts, uploads, and telemetry are turned off. Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, asks you to approve its permission requests, and keeps the conversation.
+The [ADE overlay](../../../apps/cli/config/examples/ade.overlay.yml) turns the `web` profile into a front end for coding agents that speak the Agent Client Protocol (ACP). Claude Code, Codex, pi, and opencode appear in the model picker. New Sessions start with Claude Code and the lean **ADE** mode. The Seeker ADE name and dolphin mark replace the official brand, and plugins for direct model providers, DeepSeek accounts, uploads, telemetry, and the Harness agent's own tools are turned off; an opt-in second overlay brings back DeepSeek Harness's own agent with a DeepSeek API key. Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, asks you to approve its permission requests, and keeps the conversation.
 
 ## Table of Contents
 
@@ -14,6 +14,7 @@ The [ADE overlay](../../../apps/cli/config/examples/ade.overlay.yml) turns the `
 - [Start the Web UI](#start-the-web-ui)
 - [Work with agents](#work-with-agents)
 - [What the overlay turns off](#what-the-overlay-turns-off)
+- [Add the DeepSeek agent](#add-the-deepseek-agent)
 - [Further Exploration](#further-exploration)
 
 -----
@@ -28,11 +29,14 @@ Each agent also reads its own settings. For example, a Claude Code permission mo
 <a id="start-the-web-ui"></a>
 ## Start the Web UI
 
-From a source checkout, run:
+From a source checkout, build once, then start the Web UI:
 
 ```sh
-pnpm dsh web --patch apps/cli/config/examples/ade.overlay.yml
+pnpm seeker build
+pnpm seeker
 ```
+
+`pnpm seeker` runs `dsh web` with the overlay and keeps Sessions, sign-ins, and profiles in `~/.seeker`, apart from a DeepSeek Harness installation in `~/.dsh`. Set `DSH_HOME` to use another folder. Arguments after `pnpm seeker` go to `dsh web`, for example `pnpm seeker --port 3091 --no-open`. `pnpm seeker build` builds the client with **Seeker ADE** as the browser tab title.
 
 With an installed `dsh`, the experimental package must first be available from your package registry. Then save the overlay as `ade.overlay.yml`, add the package to the Web profile, and pass the overlay's absolute path:
 
@@ -42,9 +46,7 @@ dsh plugin --profile web add @deepseek-ai/dsh-ui-brand-seeker
 dsh web --patch /absolute/path/to/ade.overlay.yml
 ```
 
-The browser tab title is fixed when the client is built. From a source checkout, build with `DSH_CLIENT_TITLE='Seeker ADE' pnpm run build:artifacts` to show **Seeker ADE** in the tab; a build without the variable shows **DSH Local Build**.
-
-To keep these settings without `--patch`, copy the overlay's rows into `$DSH_HOME/profiles/web/cordis.patch.yml`; use `~/.dsh` when `DSH_HOME` is unset.
+These commands use `$DSH_HOME`, or `~/.dsh` when it is unset; set `DSH_HOME` on each of them to keep Seeker ADE apart from DeepSeek Harness. The browser tab title is fixed when the client is built, so a build without `DSH_CLIENT_TITLE='Seeker ADE'` shows **DSH Local Build**.
 
 <a id="work-with-agents"></a>
 ## Work with agents
@@ -67,9 +69,25 @@ Sessions created before you added the overlay keep their mode and continue to wo
 | DeepSeek account, chat import, and web search | `deepseek-account`, `deepseek-auth`, `deepseek-chat-import`, `ui-settings-account`, `ui-account-notifications`, `web-search-deepseek`, `web-deepseek-api`, `ui-settings-web-search` |
 | Message feedback, uploads, and telemetry | `message-feedback`, `ui-message-feedback`, `session-log-deepseek`, `plugin-package-inventory-deepseek`, `otel`, `session-telemetry-otel`, `desktop-product-telemetry`, `product-analytics` |
 | Model-written titles | `session-title-llm`; Session titles use the first words of the first message |
+| Settings pages, Session panel sections, and Computer Use for the Harness agent's own tools; an ACP agent runs its own tools | `ui-settings-shell`, `ui-settings-agent-loop`, `ui-settings-subagent`, `ui-subagent`, `ui-agent-team`, `ui-cua`, `cua-runtime` |
 | Official branding | `ui-brand-official`; the [Seeker ADE brand](../../../packages/experimental/ui-brand-seeker/README.md) fills the sidebar and the blank home page |
 
 The experimental **Voice input** and **Read aloud** plugins need a DeepSeek account, so they do not work with this overlay. To bring a row back, delete its `disabled: true` entry from the overlay and restart the Web UI.
+
+<a id="add-the-deepseek-agent"></a>
+## Add the DeepSeek agent
+
+The opt-in [DeepSeek overlay](../../../apps/cli/config/examples/ade-deepseek.overlay.yml) brings back DeepSeek Harness's own agent next to the external agents, so a Session can use DeepSeek models with an API key. Apply it after the ADE overlay:
+
+```sh
+pnpm seeker --patch apps/cli/config/examples/ade-deepseek.overlay.yml
+```
+
+- **Add the key.** Open **Settings**, then **Models**, and enter the key for **DeepSeek API**; the key is stored in the home's `.credentials.yaml`, never in an overlay. A `DEEPSEEK_API_KEY` variable in the environment that starts the Web UI works too. DeepSeek models are listed in the model picker only once a key is available.
+- **Choose a preset with tools.** Start a DeepSeek Session with a preset that has tools, such as **Standard mode**; the **ADE** preset loads no tools, because external agents bring their own.
+- **Get the tool settings back.** The overlay also brings back the **Shell**, **Agent loop**, and **Subagent** settings pages, the Subagents and Shared tasks sections of the Session panel, and **Computer use**, which the DeepSeek agent's tools use.
+
+A DeepSeek Session sends its conversation, including the files and command output its tools read, to the DeepSeek API. Each request also carries the [request headers](../../deepseek-llm-api-wire-extensions.md#request-headers) the DeepSeek adapter always adds: the app version, an anonymous identifier stored in the home, and the Session id. The rows that upload Session logs and plugin lists, telemetry, feedback, the DeepSeek account, and DeepSeek web search stay off. The overlay also records the Models page's first-run preview notice, which describes DeepSeek Harness releases, as read.
 
 <a id="further-exploration"></a>
 ## Further Exploration
