@@ -228,6 +228,19 @@ const homeAndGuide = pairedPages([
   },
 ])
 
+/** English-only user guides that both website locales project from the English source. */
+const englishOnlyGuide = mirroredPages([
+  {
+    source: 'docs/user/guide/ade.md',
+    route: 'guide/ade.md',
+    contentLocale: 'en-US',
+    label: { root: 'External coding agents', en: 'External coding agents' },
+    sidebar: { root: 'zh-guide', en: 'en-guide' },
+    section: { root: '集成', en: 'Integrations' },
+    order: 4,
+  },
+])
+
 const develop = pairedPages([
   {
     source: 'docs/user/develop/basic/index.md',
@@ -581,6 +594,7 @@ export function sectionSpec(locale: DocsLocale, label: string): DocsSection & { 
 /** Every canonical page published by the documentation website. */
 export const docsPages: DocsPage[] = [
   ...homeAndGuide,
+  ...englishOnlyGuide,
   ...develop,
   ...cordisTutorial,
   ...cordisPrimerReference,

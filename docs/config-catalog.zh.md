@@ -2902,6 +2902,57 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-linear -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-llm-acp -->
+<a id="deepseek-aidsh-llm-acp"></a>
+
+## `@deepseek-ai/dsh-llm-acp`
+
+- `inject`: `llm` · `subprocess`
+- `source`: [`packages/experimental/llm-acp/src/index.ts`](../packages/experimental/llm-acp/src/index.ts)
+
+```ts config-catalog
+/** Plugin settings. */
+export interface Config {
+  /** Agents to expose, one provider route each. */
+  agents: AgentRoute[]
+  /** Window after stdin EOF for an agent to exit before termination (ms). */
+  disposeEofGraceMs: number
+  /** POSIX SIGTERM-to-SIGKILL grace when terminating an agent (ms). */
+  disposeGraceMs: number
+}
+
+/** One ACP agent exposed as a provider route. */
+export interface AgentRoute {
+  /** Provider id on `ctx.llm`, for example `claude-code`. */
+  provider: string
+  /** Display name in the model picker. */
+  name: string
+  /** Executable that starts the agent's ACP server on stdio. */
+  command: string
+  /** Arguments passed to {@link command}. */
+  args: string[]
+  /** Explicit environment for the agent, layered over the scrubbed parent environment. */
+  env: Record<string, string>
+  /** Answer policy for the agent's permission requests. */
+  permission: PermissionPolicy
+  /**
+   * Context window, in tokens, the route reports to the Harness. The agent
+   * manages its own context; the Harness reads this only to decide whether
+   * its stored text transcript needs compaction before a model switch.
+   */
+  contextWindow: number
+}
+
+/**
+ * How a route answers the agent's permission requests: `ask` routes each one
+ * to `ctx.approval` for the Session's agent (rejecting when no answerer is
+ * composed), `allow` selects the agent's allow-once option, and `reject`
+ * declines.
+ */
+export type PermissionPolicy = 'ask' | 'allow' | 'reject'
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-llm-acp -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-llm-deepseek-account -->
 <a id="deepseek-aidsh-llm-deepseek-account"></a>
 
@@ -6790,6 +6841,7 @@ export interface Config {
 | `@deepseek-ai/dsh-tool-session-control` | `tools` · `sessionController` · `workspaceRegistry` | [`packages/session/tool-session-control/src/index.ts`](../packages/session/tool-session-control/src/index.ts) |
 | `@deepseek-ai/dsh-tool-session-list` | `tools` · `sessions` · `sessionQuery` · `workspaceRegistry` · `sessionProjections` | [`packages/session-query/tool-session-list/src/index.ts`](../packages/session-query/tool-session-list/src/index.ts) |
 | `@deepseek-ai/dsh-tools` | `systemPrompt` | [`packages/core/tools/src/index.ts`](../packages/core/tools/src/index.ts) |
+| `@deepseek-ai/dsh-ui-brand-seeker` | — | [`packages/experimental/ui-brand-seeker/src/index.ts`](../packages/experimental/ui-brand-seeker/src/index.ts) |
 | `@deepseek-ai/dsh-user-questions` | — | [`packages/interaction/user-questions/src/index.ts`](../packages/interaction/user-questions/src/index.ts) |
 | `@deepseek-ai/dsh-webhook` | `agents` · `agentDefaultModel` · `agentPresets` · `permissionPresets` · `sessionTitle` · `workspaceRegistry` | [`packages/experimental/webhook/src/index.ts`](../packages/experimental/webhook/src/index.ts) |
 <!-- END GENERATED config-catalog:no-config -->

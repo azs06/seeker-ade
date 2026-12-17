@@ -1,6 +1,6 @@
 {
-  "name": "DeepSeek Harness",
-  "short_name": "DSH",
+  "name": "Seeker ADE",
+  "short_name": "Seeker",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

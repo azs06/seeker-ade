@@ -51,6 +51,8 @@ kind: "package-group"
 | [`webhook`](webhook/README.zh.md) | 已认证投递分发与 Workspace Session 创建 | `ctx.webhookRuntime` |
 | [`webhook-github`](webhook-github/README.zh.md) | 带签名的 GitHub webhook 入口 | — |
 | [`session-title-all-prompts-llm`](session-title-all-prompts-llm/README.zh.md) | 根据所有人类提示生成会话标题 | — |
+| [`llm-acp`](llm-acp/README.md) | 将 Claude Code、Codex、pi、opencode 等 ACP 智能体作为可选模型路由 | — |
+| [`ui-brand-seeker`](ui-brand-seeker/README.md) | Seeker ADE name and placeholder dolphin mark in the Web sidebar and blank home | — |
 | [`llm-mock`](llm-mock/README.zh.md) | 返回固定回复、无需密钥的模拟模型路由 | — |
 | [`tool-terminal`](tool-terminal/README.zh.md) | 持久终端工具 | — |
 | [`terminal-panel`](terminal-panel/README.zh.md) | Web 侧栏中的 Agent 终端与只读的用户终端工具 | — |

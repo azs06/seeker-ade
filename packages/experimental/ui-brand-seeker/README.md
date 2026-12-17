@@ -1,0 +1,78 @@
+---
+description: "Seeker ADE name and placeholder dolphin mark for the sidebar and blank home page."
+kind: "package-reference"
+---
+
+# @deepseek-ai/dsh-ui-brand-seeker
+
+## Summary
+
+This package shows the Seeker ADE name and a placeholder dolphin mark in the Web sidebar and above the blank home page. The [ADE overlay](../../../docs/user/guide/ade.md) adds it and turns off the official brand package. It takes no configuration and adds no model requests.
+
+## Table of Contents
+
+- [Use this package](#use-this-package)
+- [Understand the implementation](#understand-the-implementation)
+- [Further Exploration](#further-exploration)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
+
+-----
+
+<a id="use-this-package"></a>
+## Use this package
+
+Start the Web UI with the ADE overlay, which inserts this row and disables `ui-brand-official`. The sidebar then shows the dolphin and the name **Seeker ADE**, the collapsed sidebar shows the dolphin, and the blank home shows the dolphin in place of the fish. The mark is drawn in the current text color, so it follows the light and dark themes.
+
+The browser tab title is set at build time. Build the client with `DSH_CLIENT_TITLE='Seeker ADE' pnpm run build:artifacts` to show the name in the tab; a build without that variable shows `DSH Local Build`.
+
+-----
+
+<a id="understand-the-implementation"></a>
+## Understand the implementation
+
+<details>
+<summary>Implementation internals — click to expand</summary>
+
+The sidebar mark and name install as one declaration-aware registration set through nested `ctx.slots.inject()` calls, so both appear and withdraw together whether this row activates before or after the sidebar. The blank-home mark waits on its own declaration in the same way. The name comes from the package's English dictionary in namespace `ui-brand-seeker`; the locale service falls back to English for every other language because the product name is not translated. The browser half is [`src/client/index.ts`](src/client/index.ts); the node half is an empty Loader seat.
+
+</details>
+
+-----
+
+<a id="further-exploration"></a>
+## Further Exploration
+
+- [ui-brand-official](../../client/ui-brand-official/README.md) — the official brand package this one replaces in the ADE overlay.
+- [ui-sidebar](../../client/ui-sidebar/README.md) — declares `sidebar.brand.mark` and `sidebar.brand.name` and renders their fallbacks.
+- [ui-conversation](../../client/ui-conversation/README.md) — declares `conversation.hero.brand.mark` on the blank home.
+
+-----
+
+<a id="model-experience"></a>
+## Model Experience
+
+None, as the package contributes browser presentation only; nothing here reaches a model request.
+
+#### KV Cache effect
+
+None; this package neither assembles nor sends a provider request.
+
+## Known Limitations and Deferred Work
+
+<a id="known-limitations-and-deferred-work"></a>
+
+- **Placeholder artwork** — the dolphin is a simple single-color drawing meant to be replaced by final artwork.
+- **The browser title and favicon are separate** — the title comes from `DSH_CLIENT_TITLE` at build time, and the favicon from the Web app's `public` files.
+- **Install icons are unchanged** — the icons used when the Web UI is installed as an app still come from the official tile artwork.
+
+<a id="dev-note"></a>
+### Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+None.
+
+</details>

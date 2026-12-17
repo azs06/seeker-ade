@@ -1,0 +1,69 @@
+/**
+ * The ADE example overlay edits only rows the Web bundles declare, so a
+ * renamed bundle row cannot turn one of its `disabled: true` entries into a
+ * silently skipped patch, and its user guide lists exactly the rows it disables.
+ */
+
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
+import { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include'
+import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
+
+const root = resolve(import.meta.dirname, '../../..')
+const overlay = resolve(root, 'apps/cli/config/examples/ade.overlay.yml')
+const bundles = ['packages/bundle/base', 'packages/bundle/web-app']
+
+interface Row { id?: unknown; config?: unknown; insert?: unknown }
+
+/** Every row id a patch list declares, including inserted rows, group members, and preset children. */
+function collectIds(rows: unknown, into: Set<string>): Set<string> {
+  if (!Array.isArray(rows)) return into
+  for (const row of rows as Row[]) {
+    if (typeof row.id === 'string') into.add(row.id)
+    collectIds(row.insert, into)
+    collectIds(row.config, into)
+    if (row.config !== null && typeof row.config === 'object') collectIds((row.config as { plugins?: unknown }).plugins, into)
+  }
+  return into
+}
+
+/** Row ids of the Web profile's bundle layers, read from each bundle's declared patch files. */
+function bundleIds(): Set<string> {
+  const ids = new Set<string>()
+  for (const bundle of bundles) {
+    const manifest = JSON.parse(readFileSync(resolve(root, bundle, 'package.json'), 'utf8')) as { dsh: { bundle: { patch: string | string[] } } }
+    for (const file of ([] as string[]).concat(manifest.dsh.bundle.patch)) {
+      collectIds(parseEntryYaml(readFileSync(resolve(root, bundle, file), 'utf8')), ids)
+    }
+  }
+  return ids
+}
+
+const patches: PatchOptions[] = loadOverlayPatches('ade-overlay-test', overlay)
+const edits = patches.filter(patch => patch.insert === undefined)
+const disabled = edits.filter(patch => patch.disabled === true).map(patch => patch.id)
+
+describe('ADE example overlay', () => {
+  it('edits only rows of the Web bundles and inserts only new ids', () => {
+    const known = bundleIds()
+    expect(edits.map(patch => patch.id).filter(id => id === undefined || !known.has(id))).toEqual([])
+    const inserted = patches.flatMap(patch => patch.insert ?? []).map(row => row.id)
+    expect(inserted).toEqual(['llm-acp', 'preset-ade', 'ui-brand-seeker'])
+    expect(inserted.filter(id => id !== undefined && known.has(id))).toEqual([])
+  })
+
+  it('makes the ADE preset and an ACP route the defaults', () => {
+    const preset = patches.flatMap(patch => patch.insert ?? []).find(row => row.id === 'preset-ade')
+    expect(preset?.config).toMatchObject({ id: 'ade', plugins: [] })
+    expect(edits.find(patch => patch.id === 'agent-preset-registry')?.config).toEqual({ default: 'ade' })
+    expect(edits.find(patch => patch.id === 'agent-default-model')?.config).toEqual({ provider: 'claude-code', model: 'agent' })
+  })
+
+  it('lists every disabled row in its guide', () => {
+    const table = readFileSync(resolve(root, 'docs/user/guide/ade.md'), 'utf8').split('\n').filter(line => line.startsWith('| '))
+    const listed = table.flatMap(line => [...line.matchAll(/`([a-z0-9-]+)`/g)].map(match => match[1]))
+    expect(new Set(listed)).toEqual(new Set(disabled))
+  })
+})

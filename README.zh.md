@@ -2,6 +2,8 @@
 
 [English](README.md) | 中文
 
+**Seeker ADE** is a fork of DeepSeek Harness that turns its Web UI into a front end for coding agents such as Claude Code, Codex, pi, and opencode; see [Use the Web UI with external coding agents](docs/user/guide/ade.md). Seeker ADE is not affiliated with or endorsed by DeepSeek.
+
 DeepSeek Harness（`dsh`）是由 [DeepSeek AI](https://deepseek.com) 开发的开源 agent harness（智能体框架）。
 
 它构建于**一切皆插件**的架构之上，由 [Cordis](https://github.com/cordiverse/cordis) 驱动，其设计参见论文 [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512)。

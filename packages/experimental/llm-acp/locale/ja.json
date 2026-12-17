@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "ACP エージェント",
+    "description": "Claude Code、Codex、pi、opencode などの ACP エージェントを選択可能なモデルとして使います。"
+  }
+}
