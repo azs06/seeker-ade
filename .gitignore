@@ -31,6 +31,7 @@ tmp/
 .idea
 mise.toml
 dist-exe/
+dist-seeker/
 /dist/
 apps/desktop/.desktop-build/
 apps/desktop/.desktop-dev/

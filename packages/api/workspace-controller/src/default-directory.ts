@@ -36,7 +36,7 @@ export function validateDocumentsDirectory(directory: string, platform: NodeJS.P
  */
 export function validateDocumentsSubdirectory(name: string): string {
   if (name === '' || name === '.' || name === '..' || /[/\\\0]/.test(name)) {
-    throw new Error(`Documents subdirectory must be one folder name: '${name}'`)
+    throw /* plain-error: invalid deployment configuration, reported at plugin load. */ new Error(`Documents subdirectory must be one folder name: '${name}'`)
   }
   return name
 }

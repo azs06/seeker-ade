@@ -4,6 +4,7 @@
     ".agents/notes/implemented/AGENTS.md",
     ".agents/notes/implemented/CLAUDE.md",
     ".github/review-ownership/README.md",
+    "dist-seeker/package/README.md",
     "docs/AGENTS.md",
     "docs/cordis-api/inherited.md",
     "docs/i18n/style-samples.md",
@@ -11,6 +12,7 @@
     "docs/i18n/translation-prompt.md",
     "docs/user/guide/ade.md",
     "packages/experimental/llm-acp/README.md",
-    "packages/experimental/ui-brand-seeker/README.md"
+    "packages/experimental/ui-brand-seeker/README.md",
+    "scripts/seeker-npm/README.md"
   ]
 }

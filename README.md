@@ -55,6 +55,8 @@ Start with the [development guide](docs/development.md) and [architecture docume
 
 `pnpm run dev:web` builds, serves, and rebuilds client bundles on source edits in one terminal, and `make help` lists the matching Make targets for Web and Desktop; the guide's application commands section owns the full table. To bring in upstream changes, add `https://github.com/deepseek-ai/deepseek-harness.git` as the `upstream` remote and merge its `master` branch.
 
+`pnpm seeker build` followed by `pnpm run seeker:pack` writes the `seeker-ade` npm package to `dist-seeker/`. The package depends on the released `@deepseek-ai/dsh` at this checkout's version and carries this fork's ACP adapter, brand, and Workspace controller; [`scripts/pack-seeker.ts`](scripts/pack-seeker.ts) describes what it rewrites. To try it before publishing, run `npx --yes --package dist-seeker/seeker-ade-0.1.0.tgz seeker-ade`.
+
 For agents, follow [AGENTS.md](AGENTS.md).
 
 ## Citation

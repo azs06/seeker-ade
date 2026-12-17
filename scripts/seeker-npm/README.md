@@ -1,0 +1,25 @@
+# Seeker ADE
+
+Seeker ADE is a Web UI for coding agents that speak the Agent Client Protocol (ACP): Claude Code, Codex, pi, and opencode. It is a fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) and is not affiliated with or endorsed by DeepSeek. Source and documentation: [github.com/azs06/seeker-ade](https://github.com/azs06/seeker-ade).
+
+## Run
+
+Install Node.js, install and sign in to each agent you want to use through its own CLI, then run:
+
+```sh
+npx seeker-ade
+```
+
+The Web UI starts at `http://127.0.0.1:3080` and opens in the default browser. Arguments go to `dsh web`; for example, `npx seeker-ade --no-open --port 3091` runs the server on another port without opening a browser.
+
+Seeker ADE keeps its Sessions, sign-ins, and profiles in `~/.seeker` and creates its first Workspace in `Documents/seeker-ade/default-workspace`, so it runs beside a DeepSeek Harness installation without sharing either. Set `DSH_HOME` to use another home folder.
+
+To also use DeepSeek models through DeepSeek Harness's own agent, run `npx seeker-ade --deepseek` and enter a DeepSeek API key under **Settings** > **Models**. The [guide](https://github.com/azs06/seeker-ade/blob/master/docs/user/guide/ade.md) describes both modes and what each turns off.
+
+## What is inside
+
+This package starts the released `@deepseek-ai/dsh` with the Seeker ADE overlays. It carries three plugins the release does not include in this form: the ACP agent adapter, the Seeker ADE brand, and a Workspace controller that names the Documents folder. The browser tab title and favicon come from the brand plugin at run time; the install icons and the name of an installed Web app are still DeepSeek Harness's.
+
+## License
+
+MIT, as DeepSeek Harness; see `LICENSE`.

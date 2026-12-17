@@ -25,7 +25,7 @@ This package shows the Seeker ADE name and a placeholder dolphin mark in the Web
 
 Start the Web UI with the ADE overlay, which inserts this row and disables `ui-brand-official`. The sidebar then shows the dolphin and the name **Seeker ADE**, the collapsed sidebar shows the dolphin, and the blank home shows the dolphin in place of the fish. The mark is drawn in the current text color, so it follows the light and dark themes.
 
-The browser tab title is set at build time. From a source checkout, `pnpm seeker build` builds the client with the name in the tab; a build without that variable shows `DSH Local Build`.
+The browser tab title is set at build time. From a source checkout, `pnpm seeker build` builds the client with the name in the tab; a build without that variable shows `DSH Local Build`. On a published DeepSeek Harness build, which writes `DeepSeek Harness` into the title, the plugin replaces that name with Seeker ADE while it is active and swaps the favicon for the dolphin, restoring the original favicon when it stops.
 
 -----
 
@@ -35,7 +35,7 @@ The browser tab title is set at build time. From a source checkout, `pnpm seeker
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The sidebar mark and name install as one declaration-aware registration set through nested `ctx.slots.inject()` calls, so both appear and withdraw together whether this row activates before or after the sidebar. The blank-home mark waits on its own declaration in the same way. The name comes from the package's English dictionary in namespace `ui-brand-seeker`; the locale service falls back to English for every other language because the product name is not translated. The browser half is [`src/client/index.ts`](src/client/index.ts); the node half is an empty Loader seat.
+The sidebar mark and name install as one declaration-aware registration set through nested `ctx.slots.inject()` calls, so both appear and withdraw together whether this row activates before or after the sidebar. The blank-home mark waits on its own declaration in the same way. The name comes from the package's English dictionary in namespace `ui-brand-seeker`; the locale service falls back to English for every other language because the product name is not translated. [`src/client/document-brand.ts`](src/client/document-brand.ts) watches `<head>` with a `MutationObserver` so that title changes made by the Web app keep the replacement, and points each `link[rel=icon]` at an inline SVG: a light-teal dolphin for `prefers-color-scheme: dark` icons, a dark-teal one otherwise. The browser half is [`src/client/index.ts`](src/client/index.ts); the node half is an empty Loader seat.
 
 </details>
 
@@ -64,7 +64,7 @@ None; this package neither assembles nor sends a provider request.
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Placeholder artwork** — the dolphin is a simple single-color drawing meant to be replaced by final artwork.
-- **The browser title and icons are separate** — the title comes from `DSH_CLIENT_TITLE` at build time; the favicon and install icons are files in `apps/web/public`, and the app icons are rendered from `apps/desktop/resources/icon.svg`.
+- **The browser title and icons are separate** — the title comes from `DSH_CLIENT_TITLE` at build time, or from this plugin's replacement on a published build; the favicon in a running tab comes from this plugin, while the install icons and the installed Web app's name are files in `apps/web/public`, and the app icons are rendered from `apps/desktop/resources/icon.svg`.
 - **Installer banners are separate files** — the Windows installer pages use the bitmaps in `apps/desktop/installer/assets`, which carry the same placeholder dolphin and must be redrawn with the final artwork.
 
 <a id="dev-note"></a>
