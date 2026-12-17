@@ -28,14 +28,30 @@ export function validateDocumentsDirectory(directory: string, platform: NodeJS.P
 }
 
 /**
+ * Validate the folder name placed between the Documents directory and the
+ * first-use Workspace: one non-empty path segment that names a child folder.
+ * @param name - configured folder name.
+ * @returns the name unchanged.
+ * @throws when the name is empty, `.` or `..`, or contains a path separator or NUL.
+ */
+export function validateDocumentsSubdirectory(name: string): string {
+  if (name === '' || name === '.' || name === '..' || /[/\\\0]/.test(name)) {
+    throw new Error(`Documents subdirectory must be one folder name: '${name}'`)
+  }
+  return name
+}
+
+/**
  * Resolve the first-use directory on the Host without creating files.
  * @param documentsDirectory - explicit deployment override for the system Documents directory.
+ * @param subdirectory - folder under the Documents directory that holds the first-use Workspace.
  * @param signal - caller lifetime and lookup deadline.
  * @param internals - platform facts and native command runner.
  * @returns the absolute candidate path.
  */
 export async function defaultWorkspaceDirectory(
   documentsDirectory: string | undefined,
+  subdirectory: string,
   signal: AbortSignal,
   internals: DocumentsDirectoryInternals = {},
 ): Promise<string> {
@@ -74,5 +90,5 @@ export async function defaultWorkspaceDirectory(
   }
   directory = validateDocumentsDirectory(directory, platform)
   signal.throwIfAborted()
-  return paths.join(directory, 'deepseek-harness', DEFAULT_WORKSPACE_DIRECTORY)
+  return paths.join(directory, validateDocumentsSubdirectory(subdirectory), DEFAULT_WORKSPACE_DIRECTORY)
 }

@@ -36,7 +36,7 @@ pnpm seeker build
 pnpm seeker
 ```
 
-`pnpm seeker` runs `dsh web` with the overlay and keeps Sessions, sign-ins, and profiles in `~/.seeker`, apart from a DeepSeek Harness installation in `~/.dsh`. Set `DSH_HOME` to use another folder. Arguments after `pnpm seeker` go to `dsh web`, for example `pnpm seeker --port 3091 --no-open`. `pnpm seeker build` builds the client with **Seeker ADE** as the browser tab title.
+`pnpm seeker` runs `dsh web` with the overlay and keeps Sessions, sign-ins, and profiles in `~/.seeker`, apart from a DeepSeek Harness installation in `~/.dsh`. The overlay also creates the first Workspace in `Documents/seeker-ade/default-workspace` instead of `Documents/deepseek-harness`. Set `DSH_HOME` to use another folder. Arguments after `pnpm seeker` go to `dsh web`, for example `pnpm seeker --port 3091 --no-open`. `pnpm seeker build` builds the client with **Seeker ADE** as the browser tab title.
 
 With an installed `dsh`, the experimental package must first be available from your package registry. Then save the overlay as `ade.overlay.yml`, add the package to the Web profile, and pass the overlay's absolute path:
 

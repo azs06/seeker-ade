@@ -47,6 +47,11 @@
 - id: agent-preset-registry
   config:
     default: ade
+# The first-use Workspace goes to <Documents>/seeker-ade/default-workspace,
+# apart from DeepSeek Harness's <Documents>/deepseek-harness.
+- id: workspace-controller
+  config:
+    documentsSubdirectory: seeker-ade
 
 # Direct model providers and their settings page.
 - id: llm-pi-ai

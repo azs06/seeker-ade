@@ -56,7 +56,7 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve }
 }
 
-async function harness(options: { systemDocuments?: boolean } = {}) {
+async function harness(options: { systemDocuments?: boolean; documentsSubdirectory?: string } = {}) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-workspace-controller-')))
   tempDirs.push(root)
   const ctx = new Context()
@@ -77,7 +77,9 @@ async function harness(options: { systemDocuments?: boolean } = {}) {
     resources: { register: vi.fn(() => dispose) },
   } as never)
   new RemoteAccessService(ctx)
-  const controller = new WorkspaceController(ctx, options.systemDocuments === true ? {} : { documentsDirectory: root })
+  const documents = options.systemDocuments === true ? {} : { documentsDirectory: root }
+  const subdirectory = options.documentsSubdirectory === undefined ? {} : { documentsSubdirectory: options.documentsSubdirectory }
+  const controller = new WorkspaceController(ctx, { ...documents, ...subdirectory })
   return { controller, ctx, root, storageDomain }
 }
 
@@ -640,6 +642,17 @@ describe('first-use Remote', () => {
     expect(existsSync(result!.workspace.path)).toBe(true)
     expect(ctx.sessions.list()).toEqual([])
     expect(await controller.initializeDefault(signal)).toEqual(result)
+  })
+
+  it('places the first-use Workspace under the configured Documents subdirectory', async () => {
+    const { controller, root } = await harness({ documentsSubdirectory: 'seeker-ade' })
+    const result = await controller.initializeDefault(new AbortController().signal)
+    expect(result!.workspace.path).toBe(join(root, 'seeker-ade', DEFAULT_WORKSPACE_DIRECTORY))
+    expect(existsSync(result!.workspace.path)).toBe(true)
+  })
+
+  it('rejects a Documents subdirectory that is not one folder name at load', async () => {
+    await expect(harness({ documentsSubdirectory: '../elsewhere' })).rejects.toThrow('one folder name')
   })
 
   it('skips ineligible first use and propagates preparation failures', async () => {
