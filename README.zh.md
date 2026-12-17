@@ -24,9 +24,19 @@ Review the [safety notice](SAFETY.zh.md) before running the project. Agents act 
 
 Install and sign in to each agent you want to use, through its own CLI. opencode serves ACP itself, so its `opencode` command must be on `PATH`. Claude Code, Codex, and pi run through ACP adapters that the overlay starts with `npx`.
 
+### Run with npx
+
+Install Node.js 24.22.3 or later, then run:
+
+```sh
+npx seeker-ade
+```
+
+The [`seeker-ade`](https://www.npmjs.com/package/seeker-ade) package starts the released DeepSeek Harness 0.3.0-rc.3 with this fork's ACP adapter, brand, and overlays, at `http://127.0.0.1:3080`, and opens it in the default browser. Arguments go to `dsh web`, so `npx seeker-ade --no-open --port 3091` runs the server on another port without opening a browser, and `npx seeker-ade --deepseek` adds the DeepSeek overlay described below. Data stays in `~/.seeker`, as when running from source. An installed Web app keeps DeepSeek Harness's name and icons.
+
 ### Run from source
 
-Seeker ADE runs from a repository checkout. Install `Node.js` and `pnpm` in the versions that [`package.json`](package.json) names, then run:
+Seeker ADE also runs from a repository checkout. Install `Node.js` and `pnpm` in the versions that [`package.json`](package.json) names, then run:
 
 ```sh
 git clone https://github.com/azs06/seeker-ade.git

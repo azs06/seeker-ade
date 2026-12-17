@@ -29,14 +29,20 @@ Each agent also reads its own settings. For example, a Claude Code permission mo
 <a id="start-the-web-ui"></a>
 ## Start the Web UI
 
-From a source checkout, build once, then start the Web UI:
+Run the published package with Node.js 24.22.3 or later:
+
+```sh
+npx seeker-ade
+```
+
+`npx seeker-ade` starts the released DeepSeek Harness 0.3.0-rc.3 with the overlay and this fork's plugins; `npx seeker-ade --deepseek` also applies the [DeepSeek overlay](#add-the-deepseek-agent). From a source checkout, build once, then start the Web UI:
 
 ```sh
 pnpm seeker build
 pnpm seeker
 ```
 
-`pnpm seeker` runs `dsh web` with the overlay and keeps Sessions, sign-ins, and profiles in `~/.seeker`, apart from a DeepSeek Harness installation in `~/.dsh`. The overlay also creates the first Workspace in `Documents/seeker-ade/default-workspace` instead of `Documents/deepseek-harness`. Set `DSH_HOME` to use another folder. Arguments after `pnpm seeker` go to `dsh web`, for example `pnpm seeker --port 3091 --no-open`. `pnpm seeker build` builds the client with **Seeker ADE** as the browser tab title.
+Both commands run `dsh web` with the overlay and keep Sessions, sign-ins, and profiles in `~/.seeker`, apart from a DeepSeek Harness installation in `~/.dsh`. The overlay also creates the first Workspace in `Documents/seeker-ade/default-workspace` instead of `Documents/deepseek-harness`. Set `DSH_HOME` to use another folder. Arguments after either command go to `dsh web`, for example `pnpm seeker --port 3091 --no-open`. `pnpm seeker build` builds the client with **Seeker ADE** as the browser tab title.
 
 With an installed `dsh`, the experimental package must first be available from your package registry. Then save the overlay as `ade.overlay.yml`, add the package to the Web profile, and pass the overlay's absolute path:
 
@@ -77,7 +83,7 @@ The experimental **Voice input** and **Read aloud** plugins need a DeepSeek acco
 <a id="add-the-deepseek-agent"></a>
 ## Add the DeepSeek agent
 
-The opt-in [DeepSeek overlay](../../../apps/cli/config/examples/ade-deepseek.overlay.yml) brings back DeepSeek Harness's own agent next to the external agents, so a Session can use DeepSeek models with an API key. Apply it after the ADE overlay:
+The opt-in [DeepSeek overlay](../../../apps/cli/config/examples/ade-deepseek.overlay.yml) brings back DeepSeek Harness's own agent next to the external agents, so a Session can use DeepSeek models with an API key. Apply it after the ADE overlay, with `npx seeker-ade --deepseek` or from a checkout:
 
 ```sh
 pnpm seeker --patch apps/cli/config/examples/ade-deepseek.overlay.yml
