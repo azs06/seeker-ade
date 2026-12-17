@@ -86,7 +86,7 @@
     "node-api-headers": "1.9.0",
     "pnpm": "11.28.5",
     "sharp": "0.35.5",
-    "typescript": "^6.0.3",
+    "typescript": "^5.9.3",
     "@deepseek-ai/dsh-deepseek-account": "workspace:*",
     "@types/ws": "^8.18.1",
     "@deepseek-ai/dsh-client-ui-primitives": "workspace:*",
