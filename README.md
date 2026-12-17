@@ -1,66 +1,63 @@
-# DeepSeek Harness
+# Seeker ADE
 
 English | [中文](README.zh.md)
 
-**Seeker ADE** is a fork of DeepSeek Harness that turns its Web UI into a front end for coding agents such as Claude Code, Codex, pi, and opencode; see [Use the Web UI with external coding agents](docs/user/guide/ade.md). Seeker ADE is not affiliated with or endorsed by DeepSeek.
+Seeker ADE is an agent development environment: a Web UI that drives coding agents such as Claude Code, Codex, pi, and opencode over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, asks you to approve its permission requests, and keeps the conversation.
 
-DeepSeek Harness (`dsh`) is an open-source agent harness developed by [DeepSeek AI](https://deepseek.com).
+Seeker ADE is a fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), an open-source agent harness developed by DeepSeek AI and built on an **everything-is-a-plugin** architecture powered by [Cordis](https://github.com/cordiverse/cordis). Seeker ADE is not affiliated with or endorsed by DeepSeek. It adds:
 
-It is built on an **everything-is-a-plugin** architecture and powered by [Cordis](https://github.com/cordiverse/cordis), whose design is described in [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512).
+- [`dsh-llm-acp`](packages/experimental/llm-acp/README.md), which registers each ACP agent as a selectable model.
+- The [ADE overlay](apps/cli/config/examples/ade.overlay.yml), which makes Claude Code and the lean **ADE** mode the defaults and turns off plugins for direct model providers, DeepSeek accounts, uploads, and telemetry.
+- The [Seeker ADE brand](packages/experimental/ui-brand-seeker/README.md): the name and dolphin mark in the sidebar, the home page, and the app icons.
 
-Documentation: [https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
+Guide: [Use the Web UI with external coding agents](docs/user/guide/ade.md). Upstream documentation: [https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
 
 ## Developer preview
 
-DeepSeek Harness is in _developer preview_ and iterating rapidly. **THERE WILL BE COMPATIBILITY-BREAKING CHANGES.**
+Seeker ADE follows DeepSeek Harness, which is in _developer preview_ and iterating rapidly. **THERE WILL BE COMPATIBILITY-BREAKING CHANGES.**
 
-Review the [safety notice](SAFETY.md) before running the project.
+Review the [safety notice](SAFETY.md) before running the project. Agents act with their own permissions: an agent whose own settings allow edits or commands without asking does not ask the Web UI first.
 
 ## Run
 
-### Run from `npm`
+### Prepare the agents
 
-Install `Node.js`, then run:
-
-```sh
-npx @deepseek-ai/dsh web
-```
-
-The command starts the Web UI at `http://127.0.0.1:3080` by default and opens it in the default browser for a local launch. An SSH launch only prints the host URL because the SSH client or editor owns the local forwarded address. Pass `--no-open` to run the server without opening a browser. See [Web UI guide](docs/user/guide/index.md).
+Install and sign in to each agent you want to use, through its own CLI. opencode serves ACP itself, so its `opencode` command must be on `PATH`. Claude Code, Codex, and pi run through ACP adapters that the overlay starts with `npx`.
 
 ### Run from source
 
-To run from a repository checkout:
+Seeker ADE runs from a repository checkout. Install `Node.js` and `pnpm` in the versions that [`package.json`](package.json) names, then run:
 
 ```sh
-git clone https://github.com/deepseek-ai/deepseek-harness.git
-cd deepseek-harness
+git clone https://github.com/azs06/seeker-ade.git
+cd seeker-ade
 pnpm install
-pnpm run build
-pnpm dsh web
+DSH_CLIENT_TITLE='Seeker ADE' pnpm run build
+pnpm dsh web --patch apps/cli/config/examples/ade.overlay.yml
 ```
 
-`pnpm run build` prepares the repository artifacts. `pnpm dsh web` uses those built artifacts without rebuilding.
+`pnpm run build` prepares the repository artifacts; `DSH_CLIENT_TITLE` puts the name in the browser tab. `pnpm dsh web` starts the Web UI at `http://127.0.0.1:3080` by default and opens it in the default browser. Pass `--no-open` to run the server without opening a browser.
 
 ## Community and support
 
-- Submit feedback or bug reports through [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
-- Add the [`dsh-plugin`](https://github.com/topics/dsh-plugin) topic to your plugin repository for discoverability.
-- Join <a href="https://discord.gg/4MrtZUhpxg">DeepSeek Harness Discord community</a>.
+- Report Seeker ADE problems in [this repository's issues](https://github.com/azs06/seeker-ade/issues).
+- Report problems that also occur in DeepSeek Harness without the ADE overlay to [DeepSeek Harness Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Open an issue or pull request in this repository. Changes that belong to DeepSeek Harness itself follow its [contributing guide](CONTRIBUTING.md) upstream.
 
 ## Development
 
 Start with the [development guide](docs/development.md) and [architecture documentation](docs/architecture.md).
 
-`pnpm run dev:web` builds, serves, and rebuilds client bundles on source edits in one terminal, and `make help` lists the matching Make targets for Web and Desktop; the guide's application commands section owns the full table.
+`pnpm run dev:web` builds, serves, and rebuilds client bundles on source edits in one terminal, and `make help` lists the matching Make targets for Web and Desktop; the guide's application commands section owns the full table. To bring in upstream changes, add `https://github.com/deepseek-ai/deepseek-harness.git` as the `upstream` remote and merge its `master` branch.
 
 For agents, follow [AGENTS.md](AGENTS.md).
 
 ## Citation
+
+Seeker ADE builds on DeepSeek Harness; cite the upstream project:
 
 ```bibtex
 @misc{deepseek-harness2026,

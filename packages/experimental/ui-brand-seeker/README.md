@@ -64,8 +64,8 @@ None; this package neither assembles nor sends a provider request.
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Placeholder artwork** — the dolphin is a simple single-color drawing meant to be replaced by final artwork.
-- **The browser title and favicon are separate** — the title comes from `DSH_CLIENT_TITLE` at build time, and the favicon from the Web app's `public` files.
-- **Install icons are unchanged** — the icons used when the Web UI is installed as an app still come from the official tile artwork.
+- **The browser title and icons are separate** — the title comes from `DSH_CLIENT_TITLE` at build time; the favicon and install icons are files in `apps/web/public`, and the app icons are rendered from `apps/desktop/resources/icon.svg`.
+- **Installer banners are unchanged** — the Windows installer pages still use the upstream brand bitmaps in `apps/desktop/installer/assets`.
 
 <a id="dev-note"></a>
 ### Dev Note

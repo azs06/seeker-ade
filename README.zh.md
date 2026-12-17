@@ -1,85 +1,63 @@
-# DeepSeek Harness
+# Seeker ADE
 
 [English](README.md) | 中文
 
-**Seeker ADE** is a fork of DeepSeek Harness that turns its Web UI into a front end for coding agents such as Claude Code, Codex, pi, and opencode; see [Use the Web UI with external coding agents](docs/user/guide/ade.md). Seeker ADE is not affiliated with or endorsed by DeepSeek.
+Seeker ADE is an agent development environment: a Web UI that drives coding agents such as Claude Code, Codex, pi, and opencode over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, asks you to approve its permission requests, and keeps the conversation.
 
-DeepSeek Harness（`dsh`）是由 [DeepSeek AI](https://deepseek.com) 开发的开源 agent harness（智能体框架）。
+Seeker ADE is a fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), an open-source agent harness developed by DeepSeek AI and built on an **everything-is-a-plugin** architecture powered by [Cordis](https://github.com/cordiverse/cordis). Seeker ADE is not affiliated with or endorsed by DeepSeek. It adds:
 
-它构建于**一切皆插件**的架构之上，由 [Cordis](https://github.com/cordiverse/cordis) 驱动，其设计参见论文 [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512)。
+- [`dsh-llm-acp`](packages/experimental/llm-acp/README.md), which registers each ACP agent as a selectable model.
+- The [ADE overlay](apps/cli/config/examples/ade.overlay.yml), which makes Claude Code and the lean **ADE** mode the defaults and turns off plugins for direct model providers, DeepSeek accounts, uploads, and telemetry.
+- The [Seeker ADE brand](packages/experimental/ui-brand-seeker/README.md): the name and dolphin mark in the sidebar, the home page, and the app icons.
 
-文档：[https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
+Guide: [Use the Web UI with external coding agents](docs/user/guide/ade.md). Upstream documentation: [https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
 
-## 开发者预览
+## Developer preview
 
-DeepSeek Harness 处于 _开发者预览_ 阶段，正在快速迭代。**未来将出现破坏兼容性的变更。**
+Seeker ADE follows DeepSeek Harness, which is in _developer preview_ and iterating rapidly. **THERE WILL BE COMPATIBILITY-BREAKING CHANGES.**
 
-运行本项目前，请阅读[安全说明](SAFETY.zh.md)。
+Review the [safety notice](SAFETY.zh.md) before running the project. Agents act with their own permissions: an agent whose own settings allow edits or commands without asking does not ask the Web UI first.
 
-<a id="run"></a>
+## Run
 
-## 运行
+### Prepare the agents
 
-### 通过 `npm` 运行
+Install and sign in to each agent you want to use, through its own CLI. opencode serves ACP itself, so its `opencode` command must be on `PATH`. Claude Code, Codex, and pi run through ACP adapters that the overlay starts with `npx`.
 
-安装 `Node.js`，然后运行：
+### Run from source
 
-```sh
-npx @deepseek-ai/dsh web
-```
-
-该命令默认会在 `http://127.0.0.1:3080` 启动 Web UI，本机启动时还会用默认浏览器打开页面。通过 SSH 启动时只打印宿主机 URL，因为本地转发地址由 SSH 客户端或编辑器持有。传入 `--no-open` 可仅运行服务器而不打开浏览器。详见 [Web UI 指南](docs/user/guide/index.zh.md)。
-
-<a id="run-from-source"></a>
-
-### 从源码运行
-
-如需从仓库源码运行：
+Seeker ADE runs from a repository checkout. Install `Node.js` and `pnpm` in the versions that [`package.json`](package.json) names, then run:
 
 ```sh
-git clone https://github.com/deepseek-ai/deepseek-harness.git
-cd deepseek-harness
+git clone https://github.com/azs06/seeker-ade.git
+cd seeker-ade
 pnpm install
-pnpm run build
-pnpm dsh web
+DSH_CLIENT_TITLE='Seeker ADE' pnpm run build
+pnpm dsh web --patch apps/cli/config/examples/ade.overlay.yml
 ```
 
-`pnpm run build` 会准备仓库产物。`pnpm dsh web` 会直接使用这些已构建产物，不会重新构建。
+`pnpm run build` prepares the repository artifacts; `DSH_CLIENT_TITLE` puts the name in the browser tab. `pnpm dsh web` starts the Web UI at `http://127.0.0.1:3080` by default and opens it in the default browser. Pass `--no-open` to run the server without opening a browser.
 
-## 社区与支持
+## Community and support
 
-- 通过 [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions) 提交反馈或 bug 报告。
-- 为你的插件仓库添加 [`dsh-plugin`](https://github.com/topics/dsh-plugin) 话题，便于被发现。
-- 欢迎加入 DeepSeek Harness 企微群！扫描下方二维码填写入群问卷，小助手会定期发送入群邀请。
+- Report Seeker ADE problems in [this repository's issues](https://github.com/azs06/seeker-ade/issues).
+- Report problems that also occur in DeepSeek Harness without the ADE overlay to [DeepSeek Harness Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
 
-<table>
-  <thead>
-    <tr>
-      <th align="center">入群问卷</th>
-      <th align="center">微信公众号</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center"><a href="https://trtgsjkv6r.feishu.cn/share/base/form/shrcnIt5twSVdLGD52KJBckGCgg"><img src="https://cdn.deepseek.com/harness/readme/community-wecom-survey.png" alt="DeepSeek Harness 入群问卷二维码" width="180" height="180"></a></td>
-      <td align="center"><img src="https://cdn.deepseek.com/harness/readme/community-wechat-official-account.png" alt="DeepSeek Harness 团队微信公众号二维码" width="180" height="180"></td>
-    </tr>
-  </tbody>
-</table>
+## Contributing
 
-## 参与贡献
+Open an issue or pull request in this repository. Changes that belong to DeepSeek Harness itself follow its [contributing guide](CONTRIBUTING.zh.md) upstream.
 
-参见 [CONTRIBUTING.md](CONTRIBUTING.zh.md)。
+## Development
 
-## 开发
+Start with the [development guide](docs/development.zh.md) and [architecture documentation](docs/architecture.zh.md).
 
-请先阅读[开发指南](docs/development.zh.md)与[架构文档](docs/architecture.zh.md)。
+`pnpm run dev:web` builds, serves, and rebuilds client bundles on source edits in one terminal, and `make help` lists the matching Make targets for Web and Desktop; the guide's application commands section owns the full table. To bring in upstream changes, add `https://github.com/deepseek-ai/deepseek-harness.git` as the `upstream` remote and merge its `master` branch.
 
-`pnpm run dev:web` 会在一个终端里完成构建、启动，并在源码修改时重建 client bundle；`make help` 列出 Web 与 Desktop 对应的 Make target。完整表格见开发指南的「应用命令」一节。
+For agents, follow [AGENTS.md](AGENTS.md).
 
-面向 agent：请遵循 [AGENTS.md](AGENTS.md)。
+## Citation
 
-## 引用
+Seeker ADE builds on DeepSeek Harness; cite the upstream project:
 
 ```bibtex
 @misc{deepseek-harness2026,
@@ -91,8 +69,8 @@ pnpm dsh web
 }
 ```
 
-## 许可证
+## License
 
 [MIT](LICENSE)
 
-第三方依赖及其许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+Third-party dependencies and their licenses are disclosed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
