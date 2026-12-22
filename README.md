@@ -2,12 +2,12 @@
 
 English | [中文](README.zh.md)
 
-Seeker ADE is an agent development environment: a Web UI that drives coding agents such as Claude Code, Codex, pi, and opencode over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, asks you to approve its permission requests, and keeps the conversation.
+Seeker ADE is an agent development environment: a Web UI that drives coding agents such as Claude Code, Codex, pi, and opencode over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, commands, and diffs, asks you to approve its permission requests, and keeps the conversation.
 
 Seeker ADE is a fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), an open-source agent harness developed by DeepSeek AI and built on an **everything-is-a-plugin** architecture powered by [Cordis](https://github.com/cordiverse/cordis). Seeker ADE is not affiliated with or endorsed by DeepSeek. It adds:
 
-- [`dsh-llm-acp`](packages/experimental/llm-acp/README.md), which registers each ACP agent as a selectable model.
-- The [ADE overlay](apps/cli/config/examples/ade.overlay.yml), which makes Claude Code and the lean **ADE** mode the defaults and turns off plugins for direct model providers, DeepSeek accounts, uploads, and telemetry.
+- [`dsh-llm-acp`](packages/experimental/llm-acp/README.md), which offers each ACP agent's models, shows its commands and diffs as cards, and resumes its sessions.
+- The [ADE overlay](apps/cli/config/examples/ade.overlay.yml), which makes Claude Code and the lean **ADE** mode the defaults, turns on worktree Sessions and the change request panel, and turns off plugins for direct model providers, DeepSeek accounts, uploads, and telemetry.
 - The [Seeker ADE brand](packages/experimental/ui-brand-seeker/README.md): the name and dolphin mark in the sidebar, the home page, and the app icons.
 
 Guide: [Use the Web UI with external coding agents](docs/user/guide/ade.md). Upstream documentation: [https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)

@@ -16,6 +16,15 @@ Seeker ADE keeps its Sessions, sign-ins, and profiles in `~/.seeker` and creates
 
 To also use DeepSeek models through DeepSeek Harness's own agent, run `npx seeker-ade --deepseek` and enter a DeepSeek API key under **Settings** > **Models**. The [guide](https://github.com/azs06/seeker-ade/blob/master/docs/user/guide/ade.md) describes both modes and what each turns off.
 
+## What you can do
+
+- Pick the agent, its model, and its reasoning effort in the model picker, and choose a mode such as planning with `/mode`.
+- Follow commands, diffs, and plans as cards, and approve the agent's permission requests.
+- Start a Session in its own Git worktree and review local changes and pull requests. GitHub status needs a signed-in `gh`; on Linux, Git information needs the `bubblewrap` package.
+- Continue a Session after a restart in the agent's own session, when the agent supports it.
+
+At launch, Seeker ADE starts each agent once in the background to list its models; it sends no prompt.
+
 ## What is inside
 
 This package starts the released `@deepseek-ai/dsh` with the Seeker ADE overlays. It carries three plugins the release does not include in this form: the ACP agent adapter, the Seeker ADE brand, and a Workspace controller that names the Documents folder. The browser tab title and favicon come from the brand plugin at run time; the install icons and the name of an installed Web app are still DeepSeek Harness's.

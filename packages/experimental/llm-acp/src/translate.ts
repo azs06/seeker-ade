@@ -4,31 +4,40 @@
  * @module @deepseek-ai/dsh-llm-acp/translate
  */
 import type { ContentBlock as AcpContentBlock, SessionUpdate, StopReason } from '@agentclientprotocol/sdk'
-import type { FinishReason, RequestMessage, StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { FinishReason, ImageBlock, RequestMessage, StreamChunk, ToolCallId } from '@deepseek-ai/dsh-llm'
 
-/** Request messages split at the last assistant reply. */
-export interface PendingInput {
-  /** Messages up to and including the last assistant message. */
-  readonly history: readonly RequestMessage[]
-  /** Messages after the last assistant message: the input this call answers. */
+/** Conversation parts one remote prompt needs. */
+export interface PromptPlan {
+  /** Exchanges the remote session has not seen, in conversation order. */
+  readonly missed: readonly RequestMessage[]
+  /** Messages after the last assistant reply: the input this call answers. */
   readonly input: readonly RequestMessage[]
 }
 
+/** Where the remote session's own knowledge of the conversation ends. */
+export interface PromptAnchor {
+  /** Provider route whose replies the remote session wrote. */
+  readonly provider: string
+  /** Whether the remote session holds this conversation up to its last reply. */
+  readonly remembers: boolean
+}
+
+function lastAssistant(messages: readonly RequestMessage[], provider?: string): number {
+  return messages.findLastIndex(message => message.role === 'assistant'
+    && (provider === undefined || message.source.provider === provider))
+}
+
 /**
- * Split the request at its last assistant message. The remote agent already
- * holds every earlier exchange of a live connection, so only `input` is new.
+ * Split a request into what the remote session has missed and what it must
+ * answer. Replies written on other routes since its own last reply count as missed.
  * @param messages - the request messages in conversation order.
- * @returns the answered history and the unanswered input.
+ * @param anchor - the remote session's route and memory.
+ * @returns the missed exchanges and the unanswered input.
  */
-export function splitPendingInput(messages: readonly RequestMessage[]): PendingInput {
-  let last = -1
-  for (let index = messages.length - 1; index >= 0; index--) {
-    if (messages[index]?.role === 'assistant') {
-      last = index
-      break
-    }
-  }
-  return { history: messages.slice(0, last + 1), input: messages.slice(last + 1) }
+export function planPrompt(messages: readonly RequestMessage[], anchor: PromptAnchor): PromptPlan {
+  const known = anchor.remembers ? lastAssistant(messages, anchor.provider) : -1
+  const answered = lastAssistant(messages)
+  return { missed: messages.slice(known + 1, answered + 1), input: messages.slice(answered + 1) }
 }
 
 /** Whether a message is typed by the person, as opposed to harness-injected context. */
@@ -45,14 +54,13 @@ function messageText(message: RequestMessage): string {
 }
 
 /**
- * Render earlier person and assistant text as one transcript paragraph, used
- * when a fresh remote session continues a stored conversation.
- * @param history - answered messages from {@link splitPendingInput}.
- * @returns the transcript, or `undefined` when the history holds no text.
+ * Render exchanges the remote session has not seen as one transcript paragraph.
+ * @param missed - messages from {@link planPrompt}.
+ * @returns the transcript, or `undefined` when the messages hold no text.
  */
-export function transcriptOf(history: readonly RequestMessage[]): string | undefined {
+export function transcriptOf(missed: readonly RequestMessage[]): string | undefined {
   const lines: string[] = []
-  for (const message of history) {
+  for (const message of missed) {
     const text = messageText(message).trim()
     if (text.length === 0) continue
     if (isPersonInput(message)) lines.push(`User: ${text}`)
@@ -62,21 +70,24 @@ export function transcriptOf(history: readonly RequestMessage[]): string | undef
   return `Earlier conversation in this session, for context:\n\n${lines.join('\n\n')}`
 }
 
+/** Convert one stored image to an ACP block. */
+export type ImageReader = (block: ImageBlock) => Promise<AcpContentBlock>
+
 /**
- * Build the ACP prompt for one call. Only person-typed user text crosses;
- * harness-injected context, images, and tool messages stay local because the
- * remote agent composes its own context and tools.
- * @param input - unanswered messages from {@link splitPendingInput}.
- * @param transcript - earlier conversation to prepend on a fresh remote session.
- * @returns ACP text blocks in order; empty when the input carries no text.
+ * Build the ACP blocks for person input. Harness-injected context and tool
+ * messages stay local because the remote agent composes its own context and
+ * tools.
+ * @param input - unanswered messages from {@link planPrompt}.
+ * @param readImage - image conversion for the connected agent.
+ * @returns ACP blocks in order; empty when the input carries nothing to send.
  */
-export function toAcpPrompt(input: readonly RequestMessage[], transcript?: string): AcpContentBlock[] {
+export async function toAcpPrompt(input: readonly RequestMessage[], readImage: ImageReader): Promise<AcpContentBlock[]> {
   const blocks: AcpContentBlock[] = []
-  if (transcript !== undefined) blocks.push({ type: 'text', text: transcript })
   for (const message of input) {
     if (!isPersonInput(message)) continue
     for (const block of message.content) {
       if (block.type === 'text' && block.text.length > 0) blocks.push({ type: 'text', text: block.text })
+      else if (block.type === 'image') blocks.push(await readImage(block))
     }
   }
   return blocks
@@ -109,8 +120,8 @@ export interface UpdateContent {
 /**
  * Describe the ACP session updates of one turn as harness stream content.
  * Assistant text stays text; thoughts, tool activity, and plans become
- * reasoning lines so the transcript shows the agent's work without claiming
- * harness tool calls. Agents often announce a tool with a generic title and
+ * reasoning lines, which is how activity appears when the request does not
+ * offer `agent_tool`. Agents often announce a tool with a generic title and
  * send the specific one in a later update, so each tool call prints again
  * when its title changes.
  */
@@ -156,8 +167,13 @@ export class UpdateDescriber {
   }
 }
 
-/** One reasoning line for tool activity. */
-function toolLine(label: string, title: string): UpdateContent {
+/**
+ * Describe tool activity as one reasoning line.
+ * @param label - tool kind, or `failed`.
+ * @param title - the agent's title for the call.
+ * @returns the reasoning content.
+ */
+export function toolLine(label: string, title: string): UpdateContent {
   return { kind: 'reasoning', text: `\n> ${label}: ${title}\n` }
 }
 
@@ -186,6 +202,24 @@ export class ChunkWriter {
     chunks.push(kind === 'text'
       ? { type: 'text-delta', index: this.open.index, text }
       : { type: 'reasoning-delta', index: this.open.index, text })
+    return chunks
+  }
+
+  /**
+   * Add one complete tool call after closing the open block.
+   * @param id - Harness call id.
+   * @param name - tool name.
+   * @param args - serialized JSON arguments.
+   * @returns the chunks to emit, in order.
+   */
+  toolCall(id: ToolCallId, name: string, args: string): StreamChunk[] {
+    const chunks = this.close()
+    const index = this.next++
+    chunks.push(
+      { type: 'block-start', index, blockType: 'tool-call' },
+      { type: 'tool-call-delta', index, id, name, argumentsDelta: args },
+      { type: 'block-end', index, block: { type: 'tool-call', id, name, arguments: args } },
+    )
     return chunks
   }
 

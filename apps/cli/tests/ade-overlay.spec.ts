@@ -52,8 +52,18 @@ describe('ADE example overlay', () => {
     const known = bundleIds()
     expect(edits.map(patch => patch.id).filter(id => id === undefined || !known.has(id))).toEqual([])
     const inserted = patches.flatMap(patch => patch.insert ?? []).map(row => row.id)
-    expect(inserted).toEqual(['llm-acp', 'preset-ade', 'ui-brand-seeker'])
+    expect(inserted).toEqual([
+      'llm-acp', 'preset-ade', 'ui-brand-seeker',
+      'worktree', 'forge', 'forge-github', 'forge-gitlab', 'forge-session', 'forge-panel',
+    ])
     expect(inserted.filter(id => id !== undefined && known.has(id))).toEqual([])
+  })
+
+  it('inserts the forge bundle rows unchanged, without the model tool', () => {
+    const file = resolve(root, 'packages/experimental/forge-bundle/cordis.patch.yml')
+    const bundle = (parseEntryYaml(readFileSync(file, 'utf8')) as PatchOptions[]).flatMap(patch => patch.insert ?? [])
+    const inserted = patches.flatMap(patch => patch.insert ?? [])
+    expect(inserted.slice(3)).toEqual(bundle.filter(row => row.id !== 'tool-worktree'))
   })
 
   it('makes the ADE preset and an ACP route the defaults', () => {

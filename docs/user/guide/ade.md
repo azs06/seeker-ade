@@ -6,7 +6,7 @@ description: "Use the Web UI as the front end for Claude Code, Codex, pi, and op
 
 ## Summary
 
-The [ADE overlay](../../../apps/cli/config/examples/ade.overlay.yml) turns the `web` profile into a front end for coding agents that speak the Agent Client Protocol (ACP). Claude Code, Codex, pi, and opencode appear in the model picker. New Sessions start with Claude Code and the lean **ADE** mode. The Seeker ADE name and dolphin mark replace the official brand, and plugins for direct model providers, DeepSeek accounts, uploads, telemetry, and the Harness agent's own tools are turned off; an opt-in second overlay brings back DeepSeek Harness's own agent with a DeepSeek API key. Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, asks you to approve its permission requests, and keeps the conversation.
+The [ADE overlay](../../../apps/cli/config/examples/ade.overlay.yml) turns the `web` profile into a front end for coding agents that speak the Agent Client Protocol (ACP). Claude Code, Codex, pi, and opencode appear in the model picker. New Sessions start with Claude Code and the lean **ADE** mode. The Seeker ADE name and dolphin mark replace the official brand, and plugins for direct model providers, DeepSeek accounts, uploads, telemetry, and the Harness agent's own tools are turned off; an opt-in second overlay brings back DeepSeek Harness's own agent with a DeepSeek API key. Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, commands, and file changes, asks you to approve its permission requests, and keeps the conversation. You can start a Session in its own Git worktree and review its changes and pull requests.
 
 ## Table of Contents
 
@@ -22,7 +22,7 @@ The [ADE overlay](../../../apps/cli/config/examples/ade.overlay.yml) turns the `
 <a id="prepare-the-agents"></a>
 ## Prepare the agents
 
-Install and sign in to each agent you want to use, through its own CLI. opencode serves ACP itself, so its `opencode` command must be on `PATH`. Claude Code, Codex, and pi run through ACP adapters that the overlay starts with `npx`, so they also need Node.js and npm; each adapter uses the same sign-in as the agent's own CLI. An agent you do not install fails only when you select it. The overlay configures these four agents because they were tested with it; any other agent that speaks ACP can be added as another `agents` entry. Listing an agent does not imply endorsement by or affiliation with its maker.
+Install and sign in to each agent you want to use, through its own CLI. opencode serves ACP itself, so its `opencode` command must be on `PATH`. Claude Code, Codex, and pi run through ACP adapters that the overlay starts with `npx`, so they also need Node.js and npm; each adapter uses the same sign-in as the agent's own CLI. At launch, the Web UI starts each agent once in the background to list its models; it sends no prompt. An agent you do not install fails only when you select it. The overlay configures these four agents because they were tested with it; any other agent that speaks ACP can be added as another `agents` entry. Listing an agent does not imply endorsement by or affiliation with its maker.
 
 Each agent also reads its own settings. For example, a Claude Code permission mode of `auto` lets it edit files without asking the Web UI.
 
@@ -57,12 +57,19 @@ These commands use `$DSH_HOME`, or `~/.dsh` when it is unset; set `DSH_HOME` on 
 <a id="work-with-agents"></a>
 ## Work with agents
 
-- **Choose an agent.** Pick Claude Code, Codex, pi, or opencode in the model picker. Each lists one model, `agent`; the agent uses the model configured in its own settings.
+- **Choose an agent.** Pick Claude Code, Codex, pi, or opencode in the model picker. The first entry, named after the agent, uses the model configured in its own settings; the agent's other models and reasoning efforts follow once it is installed and signed in.
 - **Approve requests.** When an agent asks before running a command or writing a file, the Web UI shows **Reject** and **Allow once**. The agent decides how to continue after a rejection; when it ends the turn as cancelled, the turn completes normally with its text so far.
-- **Choose the access mode.** The access mode controls only how the agent's permission requests are answered: **Workspace Write** shows each request for approval, and **Full access** rejects every request without asking. The agent's own sandbox and permission settings decide what it may do without asking.
+- **Choose the access mode.** The access mode controls only how the agent's permission requests are answered: **Workspace Write** shows each request for approval, and **Full access** allows every request without asking. The agent's own sandbox and permission settings decide what it may do without asking.
 - **Switch agents.** Selecting another agent in the same Session starts it with the earlier conversation as a transcript, so it can continue the work.
-- **Restart.** After the Web UI restarts, the next message starts a new agent process that receives the earlier conversation the same way.
-- **Read tool activity.** Agent thoughts, commands, file reads, and plans appear as reasoning lines, not as tool cards.
+- **Restart.** After the Web UI restarts, the next message reopens the agent's own session when the agent supports it; otherwise the agent receives the earlier conversation as a transcript.
+- **Read tool activity.** Commands, file changes, and plans appear as cards; expand one to see the output, the diff, or the checklist.
+- **Use slash commands.** `/mode` lists the agent's modes, such as planning, and `/mode <name>` selects one. The agent's own commands appear in the same menu.
+- **Attach images.** Images reach agents that accept them. For other files, mention the path in the message.
+- **Steer.** A message sent while the agent works is delivered when its current reply ends, within the same turn.
+
+### Worktrees and pull requests
+
+The overlay turns on the change request panel that DeepSeek Harness offers as an optional plugin. In a Git workspace, check **New worktree** above the composer before the first message to give the Session its own checkout and branch. The Session panel shows the branch, local changes, and pull requests, and **Code review** in the sidebar lists the pull requests of your repositories. GitHub status needs the `gh` command, signed in; run `gh auth login`. On Linux, the panel reads Git through the `bwrap` sandbox helper, so install the `bubblewrap` package if the panel reports that Git information could not be read. The [panel reference](../../../packages/experimental/client-ui-forge/README.md#use-this-package) describes each control.
 
 Sessions created before you added the overlay keep their mode and continue to work. Without the overlay, Sessions created in ADE mode keep their history but cannot send messages until the overlay is added again.
 

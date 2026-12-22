@@ -260,7 +260,7 @@ Deduplication is group-local. Counts sort descending; ties retain the category's
 
 ### Tool-name classification
 
-Classification uses the recorded tool name exactly: no case folding, namespace stripping, provider lookup, or inference from arguments. Names match the first applicable row below. All nonzero categories remain in the summary.
+Classification uses the recorded tool name exactly: no case folding, namespace stripping, provider lookup, or inference from arguments. The one exception is `agent_tool`, under which the [ACP adapter](../../../../../experimental/llm-acp/README.md) records every call of an external agent: its `kind` argument selects the category. Names match the first applicable row below. All nonzero categories remain in the summary.
 
 | Category | Tool-name match |
 |---|---|
@@ -276,6 +276,7 @@ Classification uses the recorded tool name exactly: no case folding, namespace s
 | `subagents` | `subagent` or prefix `subagent_` |
 | `plan` | `todo_write`, `create_goal`, `update_goal`, `get_goal` |
 | `questions` | `ask_user_question`, `request_user_input` |
+| By `kind` | `agent_tool`: `read` is `read`; `search` is `search`; `edit`, `delete`, and `move` are `edit`; `execute` is `commands`; `fetch` is `webFetch`; `think` is `subagents`; `plan` is `plan`; any other kind is `tools` |
 | `tools` | Every other name, including `list_mcp_resources`, `list_mcp_resource_templates`, and `read_mcp_resource` |
 
 ### Subagents, background jobs, and nested calls

@@ -1,10 +1,11 @@
 # Turns a Web profile into a front end for coding agents that speak the Agent
 # Client Protocol: Claude Code, Codex, pi, and opencode become model routes
 # through @deepseek-ai/dsh-llm-acp, new Sessions default to Claude Code with
-# the lean `ade` preset, the Seeker ADE brand replaces the official one, and rows that only serve direct model providers,
-# DeepSeek accounts, uploads, telemetry, or the Harness agent's own tools are
-# disabled. Each agent must be
-# installed and signed in separately. Delete a `disabled: true` row to bring
+# the lean `ade` preset, the Seeker ADE brand replaces the official one, the
+# change request panel and worktree Sessions are on, and rows that only serve
+# direct model providers, DeepSeek accounts, uploads, telemetry, or the Harness
+# agent's own tools are disabled. Each agent must be installed and signed in
+# separately. Delete a `disabled: true` row to bring
 # that plugin back. `pnpm seeker` applies this overlay with DSH_HOME at
 # ~/.seeker. Guide: docs/user/guide/ade.md.
 - insert:
@@ -40,6 +41,21 @@
         plugins: []
     - id: ui-brand-seeker
       name: '@deepseek-ai/dsh-ui-brand-seeker'
+    # The change request panel, diffs, and worktree Sessions of the official
+    # Change requests & worktrees bundle, without its model tool, which an
+    # external agent cannot call.
+    - id: worktree
+      name: '@deepseek-ai/dsh-experimental-worktree'
+    - id: forge
+      name: '@deepseek-ai/dsh-experimental-forge'
+    - id: forge-github
+      name: '@deepseek-ai/dsh-experimental-forge-github'
+    - id: forge-gitlab
+      name: '@deepseek-ai/dsh-forge-gitlab'
+    - id: forge-session
+      name: '@deepseek-ai/dsh-experimental-forge-session'
+    - id: forge-panel
+      name: '@deepseek-ai/dsh-experimental-client-ui-forge'
 - id: agent-default-model
   config:
     provider: claude-code

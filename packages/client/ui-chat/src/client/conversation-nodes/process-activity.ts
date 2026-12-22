@@ -6,7 +6,14 @@ import type { ChatNode } from '../contract/chat-nodes.ts'
 import { isRunningTool } from '../contract/chat-nodes.ts'
 import type { ToolCallBlock } from '../contract/snapshot.ts'
 
-function activity(name: string): RunningProcessActivity {
+/** Category of each kind an external agent reports; the ACP adapter records every kind as one tool, `agent_tool`. */
+const AGENT_TOOL_ACTIVITIES: ReadonlyMap<string, RunningProcessActivity> = new Map([
+  ['read', 'read'], ['search', 'search'], ['edit', 'edit'], ['delete', 'edit'], ['move', 'edit'],
+  ['execute', 'commands'], ['fetch', 'webFetch'], ['think', 'subagents'], ['plan', 'plan'],
+])
+
+function activity(name: string, args: ToolArgs): RunningProcessActivity {
+  if (name === 'agent_tool') return AGENT_TOOL_ACTIVITIES.get(args.text('kind') ?? '') ?? 'tools'
   if (name === 'read') return 'read'
   if (name === 'read_image') return 'readImage'
   if (name === 'grep' || name === 'glob' || name.endsWith('_inspect')) return 'search'
@@ -145,7 +152,7 @@ export function processActivity(nodes: readonly ChatNode[]): ProcessActivitySumm
     seen.add(tool.callId)
     const call = isRunningTool(tool) ? tool : tool.call
     if (call !== null) {
-      const kind = activity(call.name)
+      const kind = activity(call.name, tool.args)
       if (isRunningTool(tool) && tool.time >= runningTime) {
         running = kind
         preparing = tool.phase === 'preparing'

@@ -1,0 +1,505 @@
+/**
+ * LLM adapter serving every configured ACP agent route: one remote session per
+ * Harness Session and route, one remote turn at a time per Session.
+ * @module @deepseek-ai/dsh-llm-acp/adapter
+ */
+import { tmpdir } from 'node:os'
+import type { ContentBlock as AcpContentBlock, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
+import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import type {} from '@deepseek-ai/dsh-attachment'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { LlmAdapter, LlmError, offloadedImageText, resolveRetryPolicy, textOnlyImageText } from '@deepseek-ai/dsh-llm'
+import type {
+  GenerateOptions, ImageBlock, LlmModelInfo, LlmProviderInfo, LlmResolvedModelInfo, PreparedAdapterCall, ReasoningEffortId,
+  RequestMessage, ResolvedRetryPolicy, StreamChunk, ToolCallId,
+} from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-sandbox-policy'
+import type {} from '@deepseek-ai/dsh-subprocess'
+import type {} from '@deepseek-ai/dsh-user-approval'
+import type {} from '@deepseek-ai/dsh-working-directory'
+import type { RemotePlan, RemoteToolCall } from './activity.ts'
+import { AGENT_TOOL, field } from './card.ts'
+import { AgentCatalog, type AgentOffer } from './catalog.ts'
+import { AGENT_MODEL } from './config.ts'
+import { AcpConnection, type AcpConnectionSpec } from './connection.ts'
+import type { AgentRoute, Config } from './index.ts'
+import { explicitChoices } from './options.ts'
+import { planPrompt, toAcpPrompt, transcriptOf } from './translate.ts'
+import { assertIdle, RemoteTurn } from './turn.ts'
+
+/**
+ * A failed agent turn is never re-sent: the agent may already have acted on
+ * the prompt, so a retry could repeat its side effects.
+ */
+const NO_RETRY: ResolvedRetryPolicy = resolveRetryPolicy({ mode: 'normal', maxRetries: 0 }, 'llm-acp')
+
+/** Pick the agent's option of `kind`, or answer cancelled when it offers none. */
+function selectOption(request: RequestPermissionRequest, kinds: readonly string[]): RequestPermissionResponse {
+  const option = kinds.map(kind => request.options.find(candidate => candidate.kind === kind)).find(match => match !== undefined)
+  return option === undefined
+    ? { outcome: { outcome: 'cancelled' } }
+    : { outcome: { outcome: 'selected', optionId: option.optionId } }
+}
+
+/** Facts stored with each reply so a later process can restore the remote session. */
+interface ReplayFacts {
+  readonly remoteSession: string
+  /** Harness Session that owns the remote session; a fork must not continue it. */
+  readonly session: string
+  readonly cwd: string
+}
+
+/** Read the replay facts of the route's latest reply. */
+function replayFacts(messages: readonly RequestMessage[], provider: string): ReplayFacts | undefined {
+  const reply = messages.findLast(message => message.role === 'assistant' && message.source.provider === provider
+    && message.source.replayState !== undefined)
+  const envelope = reply?.role === 'assistant' ? reply.source.replayState : undefined
+  const facts = field(envelope, 'response')
+  const [remoteSession, session, cwd] = [field(facts, 'remoteSession'), field(facts, 'session'), field(facts, 'cwd')]
+  return typeof remoteSession === 'string' && typeof session === 'string' && typeof cwd === 'string'
+    ? { remoteSession, session, cwd }
+    : undefined
+}
+
+/** Live remote sessions keyed by provider and harness Session id. */
+type ConnectionKey = `${string}\u0000${string}`
+
+/** One remote session of a harness Session. */
+interface Remote {
+  readonly cwd: string
+  readonly connection: Promise<AcpConnection>
+  /** Whether the remote session holds the conversation up to its last reply. */
+  remembers: boolean
+}
+
+/** Adapter serving every configured agent route. */
+export class AcpAgentAdapter extends LlmAdapter {
+  private readonly routes: ReadonlyMap<string, AgentRoute>
+  private readonly remotes = new Map<ConnectionKey, Remote>()
+  /** The latest remote turn of each harness Session. */
+  private readonly turns = new Map<string, { readonly provider: string; readonly turn: RemoteTurn }>()
+  /** Agent mode each harness Session chose, by route. */
+  private readonly modes = new Map<ConnectionKey, string>()
+  private readonly offerListeners = new Set<(provider: string) => void>()
+  private readonly catalog: AgentCatalog
+  /** Called when a route's models or efforts change. */
+  onCatalogChange: (() => void) | undefined
+
+  /**
+   * @param ctx - plugin context; Session services are looked up per request.
+   * @param config - validated settings.
+   */
+  constructor(private readonly ctx: Context, private readonly config: Config) {
+    super()
+    this.routes = new Map(config.agents.map(route => [route.provider, route]))
+    this.catalog = new AgentCatalog({
+      enabled: config.discoverModels,
+      timeoutMs: config.discoveryTimeoutMs,
+      commandsMs: config.discoveryCommandsMs,
+      open: (provider, signal, onChange) => AcpConnection.open({
+        ...this.launch(this.route(provider)),
+        // A neutral directory: the listing belongs to no project.
+        cwd: tmpdir(),
+        /* v8 ignore next -- a listing sends no prompt, and requests outside a prompt never reach this answer */
+        answerPermission: () => Promise.resolve({ outcome: { outcome: 'cancelled' } }),
+        onChange,
+      }, signal),
+      onFailure: (provider, error) => {
+        this.ctx.logger.info('llm-acp: %s did not list its models, so only its default model is offered: %o', this.route(provider).name, error)
+      },
+      onChange: (provider) => {
+        this.onCatalogChange?.()
+        for (const listener of this.offerListeners) listener(provider)
+      },
+    })
+  }
+
+  override providerInfo(provider: string): LlmProviderInfo {
+    return { id: provider, name: this.route(provider).name }
+  }
+
+  override providerRetryPolicy(_provider: string): ResolvedRetryPolicy {
+    return NO_RETRY
+  }
+
+  /**
+   * List the agent's default entry and the models known so far. The first call
+   * starts the background listing, which announces its result through the catalog change.
+   */
+  override listModels(provider: string): Promise<readonly LlmModelInfo[]> {
+    void this.catalog.discover(provider)
+    const models = explicitChoices(this.catalog.get(provider)?.options.model).map(choice => ({
+      ...this.modelInfo(provider),
+      id: choice.id,
+      name: choice.name,
+      ...choice.description === undefined ? {} : { description: choice.description },
+    }))
+    return Promise.resolve([this.modelInfo(provider), ...models])
+  }
+
+  override async resolveModel(provider: string, model: string, signal?: AbortSignal): Promise<LlmResolvedModelInfo> {
+    const known = explicitChoices(this.catalog.get(provider)?.options.model)
+    if (model !== AGENT_MODEL && !known.some(choice => choice.id === model)) await this.settleCatalog(provider, signal)
+    const offer = this.catalog.get(provider)
+    const choice = explicitChoices(offer?.options.model).find(item => item.id === model)
+    if (model !== AGENT_MODEL && choice === undefined && (offer !== undefined || !this.config.discoverModels)) {
+      throw new LlmError(`${this.route(provider).name} does not offer model "${model}"`, 'INVALID_REQUEST')
+    }
+    const efforts = explicitChoices(offer?.options.effort).map(effort => ({
+      id: brandString<ReasoningEffortId>(effort.id),
+      name: effort.name,
+      ...effort.description === undefined ? {} : { description: effort.description },
+    }))
+    return {
+      ...this.modelInfo(provider),
+      id: model,
+      name: choice?.name ?? (model === AGENT_MODEL ? this.route(provider).name : model),
+      context: { contextWindow: this.route(provider).contextWindow },
+      ...efforts.length === 0 ? {} : { reasoning: { efforts } },
+    }
+  }
+
+  /** Wait for the agent's efforts, so a stored effort is checked against the real list. */
+  override async prepareCall(provider: string, model: string, signal?: AbortSignal): Promise<PreparedAdapterCall> {
+    await this.settleCatalog(provider, signal)
+    return super.prepareCall(provider, model, signal)
+  }
+
+  override async * stream(options: GenerateOptions<string>): AsyncIterable<StreamChunk> {
+    const route = this.route(options.provider)
+    const signal = options.signal ?? new AbortController().signal
+    if (options.purpose !== undefined || options.sessionId === undefined) {
+      throw new LlmError(`${route.name} answers only Session conversation turns`, 'INVALID_REQUEST')
+    }
+    const agent = this.ctx.get('agents')?.get(options.sessionId)
+    if (agent === undefined) throw new LlmError(`${route.name} needs a live agent for this Session`, 'INVALID_REQUEST')
+
+    const turn = await this.turnFor(route, agent, options, signal)
+    try {
+      yield* turn.step(signal)
+    } catch (error: unknown) {
+      await this.dropFailed(route.provider, agent.id)
+      throw error
+    }
+  }
+
+  /** Continue the Session's open remote turn, or start one for the pending input. */
+  private async turnFor(route: AgentRoute, agent: Agent, options: GenerateOptions<string>, signal: AbortSignal): Promise<RemoteTurn> {
+    const active = this.turns.get(agent.id)
+    assertIdle(active?.turn)
+    if (active !== undefined && active.turn.open && active.provider === route.provider) {
+      const connection = await this.remotes.get(this.keyOf(route.provider, agent.id))?.connection
+      const { input } = planPrompt(options.messages, { provider: route.provider, remembers: true })
+      const prompt = await toAcpPrompt(input, this.imageReader(connection?.images === true, signal))
+      if (prompt.length > 0) active.turn.followUp(prompt)
+      return active.turn
+    }
+    if (active !== undefined) {
+      active.turn.cancel()
+      await active.turn.done()
+      await this.dropFailed(active.provider, agent.id)
+    }
+
+    const remote = await this.remoteFor(route, agent, options.messages, signal)
+    const connection = await remote.connection
+    const { missed, input } = planPrompt(options.messages, { provider: route.provider, remembers: remote.remembers })
+    const prompt = await toAcpPrompt(input, this.imageReader(connection.images, signal))
+    if (prompt.length === 0) throw new LlmError(`${route.name} received no user input to answer`, 'INVALID_REQUEST')
+    const transcript = transcriptOf(missed)
+    if (transcript !== undefined) prompt.unshift({ type: 'text', text: transcript })
+    await this.applyChoices(route, agent.id, connection, options)
+    signal.throwIfAborted()
+    remote.remembers = true
+    const replay: ReplayFacts = { remoteSession: connection.sessionId, session: agent.id, cwd: remote.cwd }
+    const turn = new RemoteTurn(connection, prompt, {
+      cards: options.tools?.some(tool => tool.name === AGENT_TOOL) === true,
+      announceDelayMs: this.config.toolAnnounceDelayMs,
+      maxOutputChars: this.config.maxToolOutputChars,
+      replay,
+    })
+    this.turns.set(agent.id, { provider: route.provider, turn })
+    return turn
+  }
+
+  /** Apply the Session's model, then the effort and mode that model accepts. */
+  private async applyChoices(
+    route: AgentRoute, sessionId: string, connection: AcpConnection, options: GenerateOptions<string>,
+  ): Promise<void> {
+    const model = options.model === AGENT_MODEL ? undefined : options.model
+    if (!await connection.select('model', model)) {
+      throw new LlmError(`${route.name} does not offer model "${options.model}"`, 'INVALID_REQUEST')
+    }
+    if (!await connection.select('effort', options.reasoningEffort)) {
+      this.ctx.logger.warn('llm-acp: %s keeps its own effort because model %s does not accept %s', route.name, options.model, options.reasoningEffort)
+    }
+    const mode = this.modes.get(this.keyOf(route.provider, sessionId))
+    if (mode !== undefined && !await connection.select('mode', mode)) {
+      throw new LlmError(`${route.name} does not offer mode "${mode}"`, 'INVALID_REQUEST')
+    }
+  }
+
+  /** Reuse the Session's remote session, replacing it after the working directory changed. */
+  private async remoteFor(route: AgentRoute, agent: Agent, messages: readonly RequestMessage[], signal: AbortSignal): Promise<Remote> {
+    const workingDirectory = this.ctx.get('workingDirectory')
+    if (workingDirectory === undefined) {
+      throw new LlmError(`${route.name} needs dsh-working-directory to choose its directory`, 'INVALID_CONFIG')
+    }
+    const cwd = workingDirectory.get(agent.session)
+    const key = this.keyOf(route.provider, agent.id)
+    const existing = this.remotes.get(key)
+    if (existing !== undefined) {
+      if (existing.cwd === cwd) return existing
+      this.remotes.delete(key)
+      await this.release([existing])
+    }
+    const stored = replayFacts(messages, route.provider)
+    const resume = stored?.session === agent.id && stored.cwd === cwd ? stored.remoteSession : undefined
+    const connection = AcpConnection.open({
+      ...this.launch(route),
+      cwd,
+      ...resume === undefined ? {} : { resume },
+      answerPermission: (request, promptSignal) => this.answerPermission(route, agent, request, promptSignal),
+      onChange: (changed) => { this.catalog.learn(route.provider, changed) },
+    }, signal)
+    const remote: Remote = { cwd, connection, remembers: false }
+    this.remotes.set(key, remote)
+    try {
+      const opened = await connection
+      remote.remembers = opened.resumed
+      this.catalog.learn(route.provider, opened)
+    } catch (error: unknown) {
+      if (this.remotes.get(key) === remote) this.remotes.delete(key)
+      throw error
+    }
+    return remote
+  }
+
+  private launch(route: AgentRoute): Omit<AcpConnectionSpec, 'cwd' | 'answerPermission'> {
+    return {
+      command: route.command,
+      args: route.args,
+      env: route.env,
+      disposeEofGraceMs: this.config.disposeEofGraceMs,
+      disposeGraceMs: this.config.disposeGraceMs,
+      cancelGraceMs: this.config.cancelGraceMs,
+      spawn: spec => this.ctx.subprocess.spawn(spec),
+    }
+  }
+
+  private imageReader(images: boolean, signal: AbortSignal): (block: ImageBlock) => Promise<AcpContentBlock> {
+    return async (block) => {
+      const { attachment } = block
+      if (block.offloaded === true) return { type: 'text', text: offloadedImageText(attachment) }
+      const attachments = this.ctx.get('attachments')
+      if (!images || attachments === undefined) return { type: 'text', text: textOnlyImageText(attachment) }
+      const target = this.imageRequestTarget('', '', attachment)
+      const image = await attachments.readImageRequest(attachment, target, signal)
+      return { type: 'image', data: Buffer.from(image.data).toString('base64'), mimeType: image.mediaType }
+    }
+  }
+
+  /**
+   * Report whether a provider is one of this adapter's agents.
+   * @param provider - provider id, or `undefined` for a Session without a model.
+   * @returns whether the provider is configured here.
+   */
+  serves(provider: string | undefined): provider is string {
+    return provider !== undefined && this.routes.has(provider)
+  }
+
+  /**
+   * Read what an agent is known to offer.
+   * @param provider - configured route.
+   * @returns the offer, or `undefined` before the agent was first reached.
+   */
+  offer(provider: string): AgentOffer | undefined {
+    return this.catalog.get(provider)
+  }
+
+  /**
+   * Follow changes to agents' offers.
+   * @param listener - receives the changed route.
+   * @returns the disposer.
+   */
+  onOfferChange(listener: (provider: string) => void): () => void {
+    this.offerListeners.add(listener)
+    return () => { this.offerListeners.delete(listener) }
+  }
+
+  /**
+   * Find the live agent call behind one Harness tool call.
+   * @param sessionId - harness Session executing the call.
+   * @param callId - call id this adapter emitted.
+   * @returns the call and the cancellation of its turn, or `undefined` when no live turn recorded it.
+   */
+  liveCall(sessionId: string, callId: ToolCallId): {
+    readonly call: RemoteToolCall | RemotePlan
+    readonly cancel: (reason: unknown) => void
+  } | undefined {
+    const turn = this.turns.get(sessionId)?.turn
+    const call = turn?.call(callId)
+    return turn === undefined || call === undefined ? undefined : { call, cancel: (reason) => { turn.cancel(reason) } }
+  }
+
+  /**
+   * Read the mode later prompts of one Session use.
+   * @param provider - configured route.
+   * @param sessionId - harness Session.
+   * @returns the chosen mode, or the agent's own when the Session chose none.
+   */
+  modeOf(provider: string, sessionId: string): string | undefined {
+    return this.modes.get(this.keyOf(provider, sessionId)) ?? this.catalog.get(provider)?.options.mode?.current
+  }
+
+  /**
+   * Choose the agent mode for one Session. A live remote session switches at
+   * once; otherwise the next prompt applies it. The choice lasts until the
+   * Session's agent is disposed.
+   * @param provider - configured route.
+   * @param sessionId - harness Session.
+   * @param mode - mode id the agent offers.
+   */
+  async setMode(provider: string, sessionId: string, mode: string): Promise<void> {
+    const key = this.keyOf(provider, sessionId)
+    const connection = await this.remotes.get(key)?.connection
+    if (connection !== undefined && !await connection.select('mode', mode)) {
+      throw new LlmError(`${this.route(provider).name} does not offer mode "${mode}"`, 'INVALID_REQUEST')
+    }
+    this.modes.set(key, mode)
+  }
+
+  /**
+   * Cancel a remote turn its harness turn has left behind.
+   * @param sessionId - harness Session that became idle.
+   */
+  endTurn(sessionId: string): void {
+    const active = this.turns.get(sessionId)?.turn
+    if (active?.open === true) active.cancel()
+  }
+
+  /**
+   * Close the remote sessions of one harness Session.
+   * @param sessionId - the harness Session.
+   * @returns resolves once every closed agent process has exited; failures are logged.
+   */
+  close(sessionId: string): Promise<void> {
+    this.endTurn(sessionId)
+    this.turns.delete(sessionId)
+    const closing: Remote[] = []
+    for (const provider of this.routes.keys()) {
+      const key = this.keyOf(provider, sessionId)
+      this.modes.delete(key)
+      const remote = this.remotes.get(key)
+      if (remote === undefined) continue
+      this.remotes.delete(key)
+      closing.push(remote)
+    }
+    return this.release(closing)
+  }
+
+  /**
+   * Close every remote session and background listing.
+   * @returns resolves once every agent process has exited; failures are logged.
+   */
+  async dispose(): Promise<void> {
+    this.onCatalogChange = undefined
+    for (const sessionId of this.turns.keys()) this.endTurn(sessionId)
+    const closing = [...this.remotes.values()]
+    this.remotes.clear()
+    await Promise.all([this.release(closing), this.catalog.dispose()])
+  }
+
+  private keyOf(provider: string, sessionId: string): ConnectionKey {
+    return `${provider}\u0000${sessionId}`
+  }
+
+  private route(provider: string): AgentRoute {
+    const route = this.routes.get(provider)
+    /* v8 ignore if -- the LLM runtime routes only the providers this adapter registered */
+    if (route === undefined) {
+      throw /* plain-error: the LLM runtime routes only registered providers, so reaching this is a defect. */ new Error(`llm-acp: provider "${provider}" is not registered`)
+    }
+    return route
+  }
+
+  private modelInfo(provider: string): LlmModelInfo {
+    const info: LlmModelInfo = { provider, id: AGENT_MODEL, name: this.route(provider).name }
+    const offer = this.catalog.get(provider)
+    if (offer === undefined) return info
+    return { ...info, inputModalities: offer.images ? ['text', 'image'] : ['text'] }
+  }
+
+  /** Wait for a running listing without starting one the caller cannot cancel out of. */
+  private async settleCatalog(provider: string, signal?: AbortSignal): Promise<void> {
+    if (this.catalog.get(provider) !== undefined) return
+    const discovery = this.catalog.discover(provider)
+    if (signal === undefined) return discovery
+    signal.throwIfAborted()
+    const aborted = Promise.withResolvers<never>()
+    const onAbort = (): void => { aborted.reject(signal.reason) }
+    signal.addEventListener('abort', onAbort, { once: true })
+    try {
+      await Promise.race([discovery, aborted.promise])
+    } finally {
+      signal.removeEventListener('abort', onAbort)
+    }
+  }
+
+  /** Stop a remote session whose connection failed, so the next turn opens a new one. */
+  private async dropFailed(provider: string, sessionId: string): Promise<void> {
+    const key = this.keyOf(provider, sessionId)
+    const remote = this.remotes.get(key)
+    if (remote === undefined || !(await remote.connection).failed) return
+    this.remotes.delete(key)
+    void this.release([remote])
+  }
+
+  /** Stop agent processes; a connection that failed to open has nothing to stop. */
+  private async release(remotes: readonly Remote[]): Promise<void> {
+    const results = await Promise.allSettled(remotes.map(async remote => (await remote.connection).dispose()))
+    for (const result of results) {
+      /* v8 ignore if -- the subprocess provider lost its managed range, or the connection failed to open while closing */
+      if (result.status === 'rejected') this.ctx.logger.warn('llm-acp: agent teardown failed: %o', result.reason)
+    }
+  }
+
+  private async answerPermission(
+    route: AgentRoute,
+    agent: Agent,
+    request: RequestPermissionRequest,
+    signal: AbortSignal,
+  ): Promise<RequestPermissionResponse> {
+    const callId = this.turns.get(agent.id)?.turn.permissionSubject(request.toolCall)
+    switch (route.permission) {
+      case 'allow':
+        return selectOption(request, ['allow_once', 'allow_always'])
+      case 'reject':
+        return selectOption(request, ['reject_once', 'reject_always'])
+      case 'ask': {
+        const approval = this.ctx.get('approval')
+        if (approval === undefined) return selectOption(request, ['reject_once', 'reject_always'])
+        if (this.hasFullAccess(agent)) return selectOption(request, ['allow_once', 'allow_always'])
+        const outcome = await approval.request({
+          agent,
+          toolName: `${route.name}: ${request.toolCall.kind ?? 'other'}`,
+          ...callId === undefined ? {} : { callId },
+          reason: request.toolCall.title ?? request.toolCall.toolCallId,
+          signal,
+        })
+        return outcome === 'allowed-once'
+          ? selectOption(request, ['allow_once', 'allow_always'])
+          : selectOption(request, ['reject_once', 'reject_always'])
+      }
+      /* v8 ignore next 2 -- the config schema admits only the policies above */
+      default:
+        return route.permission satisfies never
+    }
+  }
+
+  /** Whether the person chose to run this Session unsandboxed and without questions. */
+  private hasFullAccess(agent: Agent): boolean {
+    return this.ctx.get('approval')?.overrideOf(agent.session) === 'never'
+      && this.ctx.get('sandboxPolicy')?.resolve({ session: agent.session }).mode === 'danger-full-access'
+  }
+}

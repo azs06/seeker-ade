@@ -2919,6 +2919,18 @@ export interface Config {
   disposeEofGraceMs: number
   /** POSIX SIGTERM-to-SIGKILL grace when terminating an agent (ms). */
   disposeGraceMs: number
+  /** How long an agent may take to acknowledge a cancelled turn before its process is replaced (ms). */
+  cancelGraceMs: number
+  /** Start each agent once in the background to list its models, efforts, and slash commands. */
+  discoverModels: boolean
+  /** Limit on one background listing, including a first package download (ms). */
+  discoveryTimeoutMs: number
+  /** How long a background listing waits for slash commands after the models arrive (ms). */
+  discoveryCommandsMs: number
+  /** Quiet time after a tool call's last update before the call is recorded (ms). */
+  toolAnnounceDelayMs: number
+  /** Recording limit, in characters, for one tool call's output and for its file changes. */
+  maxToolOutputChars: number
 }
 
 /** One ACP agent exposed as a provider route. */
@@ -2946,7 +2958,8 @@ export interface AgentRoute {
 /**
  * How a route answers the agent's permission requests: `ask` routes each one
  * to `ctx.approval` for the Session's agent (rejecting when no answerer is
- * composed), `allow` selects the agent's allow-once option, and `reject`
+ * composed, and allowing once when the person gave the Session full access),
+ * `allow` selects the agent's allow-once option, and `reject`
  * declines.
  */
 export type PermissionPolicy = 'ask' | 'allow' | 'reject'

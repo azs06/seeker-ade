@@ -109,6 +109,13 @@ const SAFE_HOST_DEPENDENCY_EXPORTS = {
 
 /** Runtime exports that require every consumer to resolve the provider's shared peer instance. */
 const PEER_REQUIRED_HOST_EXPORTS = {
+  // The ACP adapter extends the installed adapter class, and the LLM service matches its failures with
+  // `instanceof LlmError`; the id, retry, and image-text helpers follow that peer.
+  '@deepseek-ai/dsh-llm': [
+    'LlmAdapter', 'LlmError', 'ToolCallId', 'offloadedImageText', 'resolveRetryPolicy', 'textOnlyImageText',
+  ],
+  // The ACP adapter registers its tool through the installed registry's Agent scopes.
+  '@deepseek-ai/dsh-tools/pipeline': ['AgentToolRegistry'],
   // A native group registers its children in the running Loader’s entry tree.
   '@deepseek-ai/cordis-plugin-loader': ['Group'],
   // Agent notifications must use the installed Agent and scope dispatch implementation.

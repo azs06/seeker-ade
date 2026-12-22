@@ -7,7 +7,7 @@ kind: "package-reference"
 
 ## Summary
 
-`dsh-llm-acp` lets a Harness Session talk to an external coding agent over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each configured agent, such as Claude Code, Codex, pi, or opencode, registers one provider route on `ctx.llm` with one model, `agent`, which the model picker lists. A Session on that route sends what the person types to one persistent agent process, which runs its own model, tools, and context in the Session's working directory. The reply streams back as assistant text; thoughts, tool activity, and plans stream back as reasoning. Permission requests go to the Harness approval prompt by default.
+`dsh-llm-acp` lets a Harness Session talk to an external coding agent over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each configured agent, such as Claude Code, Codex, pi, or opencode, adds a route whose models appear in the model picker. The agent runs its own model, tools, and context in the Session's working directory. Its reply streams back as text, its thoughts as reasoning, and its commands, file changes, and plans as cards. Permission requests go to the Harness approval prompt by default. After a restart, the agent's own session continues when the agent supports it.
 
 ## Table of Contents
 
@@ -71,21 +71,31 @@ From a source checkout, pass the patch to the Web profile with `pnpm dsh web --p
 | `agents[].contextWindow` | `1000000` | Context window in tokens reported to the Harness; the agent manages its own context, so the value only keeps the Harness from compacting the stored transcript before a model switch |
 | `disposeEofGraceMs` | `6000` | Time an agent gets to exit after its input closes |
 | `disposeGraceMs` | `3000` | POSIX grace between SIGTERM and SIGKILL |
+| `cancelGraceMs` | `15000` | Time an agent gets to acknowledge a cancelled turn before its process is replaced |
+| `discoverModels` | `true` | Start each agent once in the background to list its models, efforts, and slash commands |
+| `discoveryTimeoutMs` | `120000` | Limit on one background listing, including a first package download |
+| `discoveryCommandsMs` | `2000` | How long a background listing waits for slash commands after the models arrive |
+| `toolAnnounceDelayMs` | `300` | Quiet time after a tool call's last update before the call is recorded |
+| `maxToolOutputChars` | `200000` | Recording limit, in characters, for one tool call's output and for its file changes |
 
-The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-llm-acp) lists every accepted field. Configuration with no agent, a repeated or empty provider id, or a grace outside the timer range fails at load.
+The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-llm-acp) lists every accepted field. Configuration with no agent, a repeated or empty provider id, or a time outside the timer range fails at load.
 
 ### What you get
 
 - **One agent process per Session and route.** The first message in a Session starts the agent in the Session's working directory and opens one ACP session; later messages continue it. Disposing the Harness agent or unloading the plugin stops the process.
-- **Streamed replies.** Assistant text arrives as text. Thoughts, tool calls (`> read: Read README.md`), failed tool calls, and plans arrive as reasoning.
-- **Cancellation.** Stopping a turn sends `session/cancel`; the remote session stays usable. A turn that the agent ends as cancelled on its own, for example after a declined permission request, completes normally with its text so far.
-- **Switching agents.** Selecting another route in the same Session starts that agent with the earlier person and assistant text as a transcript, so one conversation can move between agents.
-- **Permission prompts.** With `ask`, the Harness approval prompt names the route and the agent's tool kind and shows the agent's tool title as the reason. Without a composed approval service, `ask` declines.
-- **Continuation after restart.** When a stored Session continues on a new process, the first prompt includes the earlier person and assistant text as a transcript.
+- **Tool cards.** Each tool call the agent reports becomes an `agent_tool` call in the Session log. The card shows a command with its output and exit code, a file change as a diff, a plan as a checklist, and other results as text. A running subagent appears as a reasoning line first, because its nested calls are recorded before it finishes.
+- **Model and effort.** The picker lists the entry `agent`, which keeps the agent's own configured model, followed by the models the agent offers. Efforts come from the agent's current model. The first listing starts each agent once in the background, in the system's temporary directory; an agent that cannot start a session, for example because it is not signed in, keeps only the entry `agent`.
+- **Slash commands.** `/mode` lists the agent's modes, such as planning, and `/mode <name>` selects one. The agent's own commands, such as `/review`, appear in the command menu of its Sessions. A command whose name contains characters other than lowercase letters, digits, `-`, and `_` is not listed.
+- **Images.** An agent that accepts images receives them. For other agents, the prompt names the image as unavailable.
+- **Steering.** A message sent while the agent works is delivered as the next prompt within the same turn.
+- **Cancellation.** Stopping a turn sends `session/cancel`; the remote session stays usable. An agent that does not acknowledge within `cancelGraceMs` is stopped, and the next message starts a new process. A turn that the agent ends as cancelled on its own, for example after a declined permission request, completes normally with its text so far.
+- **Switching agents.** Selecting another route in the same Session starts that agent with the earlier person and assistant text as a transcript. Returning to a route sends it only the exchanges it missed.
+- **Permission prompts.** With `ask`, the Harness approval prompt names the route and the agent's tool kind and shows the agent's tool title as the reason. The **Full access** access mode answers each request with the agent's allow option without asking; an approval policy of `never` in any other sandbox mode declines. Without a composed approval service, `ask` declines.
+- **Continuation after restart.** When the agent supports `session/resume` or `session/load`, a stored Session reopens the agent's own session. When the agent does not support it or no longer has the session, the first prompt includes the earlier person and assistant text as a transcript. A forked Session always starts from the transcript, so two Sessions never share one remote session.
 
 ### Failure and recovery
 
-Failed turns are never retried: the route's retry policy allows no retries because the agent may already have acted on the prompt. A request without a Session, an auxiliary request such as title generation, a Session without a live agent, or input with no typed text fails with `INVALID_REQUEST` and starts no process. An agent that exits or breaks the protocol ends the turn with an error; the next message starts a new process, seeded with the transcript.
+Failed turns are never retried: the route's retry policy allows no retries because the agent may already have acted on the prompt. A request without a Session, an auxiliary request such as title generation, a Session without a live agent, or input with no text or image fails with `INVALID_REQUEST` and starts no process. An agent that exits or breaks the protocol ends the turn with an error; the next message starts a new process, seeded with the transcript.
 
 -----
 
@@ -99,13 +109,28 @@ Failed turns are never retried: the route's retry policy allows no retries becau
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | Plugin entry: config validation, route registration, per-Session connection map, permission policy, and teardown |
-| [`src/connection.ts`](src/connection.ts) | One agent process: spawn through `ctx.subprocess`, ACP handshake, serialized prompts, cancellation, and EOF-then-terminate disposal |
+| [`src/index.ts`](src/index.ts) | Plugin entry: configuration, route registration, and wiring |
+| [`src/adapter.ts`](src/adapter.ts) | The `LlmAdapter`: per-Session connections, resume, permission policy, and model choices |
+| [`src/connection.ts`](src/connection.ts) | One agent process: spawn through `ctx.subprocess`, ACP handshake, options, cancellation, and EOF-then-terminate disposal |
+| [`src/catalog.ts`](src/catalog.ts) | Models, efforts, modes, and commands per route, and the background listing |
+| [`src/options.ts`](src/options.ts) | Reads the ACP model, effort, and mode selections |
+| [`src/turn.ts`](src/turn.ts) | One remote prompt divided into Harness steps |
+| [`src/activity.ts`](src/activity.ts) | Merges the updates of one remote tool call or plan |
+| [`src/tool.ts`](src/tool.ts) | The `agent_tool` tool, offered only to Agents on these routes |
+| [`src/commands.ts`](src/commands.ts) | `/mode` and the agent's own slash commands |
 | [`src/translate.ts`](src/translate.ts) | Pure mapping between request messages and ACP prompts, and between ACP updates and stream chunks |
+| [`src/card.ts`](src/card.ts) | Recorded call facts shared by the Host and the card |
+| [`src/client/`](src/client/) | The Web card, which uses the conversation's labels and the shared diff and terminal blocks |
 
 ### Request mapping
 
-The adapter splits the request at its last assistant message and sends only the person-typed user text after it. Harness-injected context messages, the system prompt, tool schemas, and images do not cross: the agent composes its own. The agent's working directory comes from `ctx.workingDirectory` for the Session's agent from `ctx.agents`.
+The adapter sends the person's input since the last assistant message, preceded by a transcript of the exchanges this route has not seen. Harness-injected context messages, the system prompt, and tool schemas do not cross: the agent composes its own. The agent's working directory comes from `ctx.workingDirectory` for the Session's agent from `ctx.agents`, so a Session in a worktree runs the agent there.
+
+### Steps and tool calls
+
+One remote prompt spans several Harness steps. A tool call is recorded when the agent reports it as started or finished, asks permission for it, writes text after it, or sends no update for `toolAnnounceDelayMs`. The adapter then ends the step with the recorded calls as `agent_tool` calls. The Harness loop then executes them, and each execution waits for the agent's result, so the log records the arguments before the result and the approval prompt can name the recorded call. The next step continues reading the same remote prompt. Nothing is executed twice: `agent_tool` runs no command and changes no file.
+
+The remote session id and directory are stored as the reply's replay state. The adapter resumes only when the Harness Session id and the directory both match.
 
 </details>
 
@@ -127,25 +152,41 @@ The adapter splits the request at its last assistant message and sends only the 
 
 #### What the model sees
 
-The external agent receives the text the person typed in this Session, through its own ACP session. A fresh process for a stored Session first receives a transcript paragraph that starts with `Earlier conversation in this session, for context:` and lists the earlier person and assistant text as `User:` and `Assistant:` lines. It receives no Harness system prompt, tool schema, or injected context.
+The external agent receives the text and images the person entered in this Session, through its own ACP session. An agent that missed earlier exchanges first receives a transcript paragraph that starts with `Earlier conversation in this session, for context:` and lists the missed person and assistant text as `User:` and `Assistant:` lines. It receives no Harness system prompt, tool schema, or injected context.
 
 #### Token effect
 
-Each turn sends only the new typed text; the agent keeps its own history and context. A transcript seed sends the stored conversation text once.
+Each turn sends only the new input; the agent keeps its own history and context. A transcript seed sends the stored conversation text once.
 
 #### KV Cache effect
 
 Managed by the agent and its provider; the Harness adds only append-only turns to one remote session.
 
+### Recorded tool calls
+
+#### What the model sees
+
+A Harness model that continues a conversation an agent worked in sees each agent call as an `agent_tool` call with its kind, title, command, and paths, and its output, changed file names, or plan as the result. `agent_tool` itself is offered only while the Session uses one of these routes.
+
+#### Token effect
+
+Each recorded call adds its arguments and output, up to `maxToolOutputChars` characters, to requests of a Harness model in the same Session. The external agent does not receive them.
+
+#### KV Cache effect
+
+Calls append to the history. Selecting a Harness model removes `agent_tool` from its tool list.
+
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Tool activity is reasoning text, not Harness tool cards**: the agent's tool calls and plans render as reasoning lines; Harness tool, diff, and terminal views do not show them.
-- **Text only**: images, files, and other attachments are not forwarded to the agent.
-- **No agent model choice**: each route lists one model, `agent`; the agent uses its own configured model.
-- **Restart continues by transcript**: a new process starts a new remote session seeded with earlier text, not the agent's own stored session.
-- **Access mode maps to approval only**: under the `ask` policy, a Session approval policy of `never` (the **Full access** access mode) rejects every agent permission request without asking; the Harness sandbox mode does not reach the agent.
+- **Images only**: files and other attachments are not forwarded; mention a path instead, and the agent reads it.
+- **Efforts of the current model**: the picker shows the efforts the agent reported for its current model; an effort that the chosen model does not accept is ignored.
+- **`/mode` is not stored**: after a restart, the agent starts in its own default mode.
+- **No context reading**: the agent's token and context usage is not shown.
+- **Flat subagents**: calls a subagent makes appear beside its card, not inside it.
+- **Group titles need this checkout**: the published `seeker-ade` package runs the released chat page, which titles a collapsed group of agent calls **Called tools** instead of naming the work.
+- **Access mode maps to approval only**: the Harness sandbox mode does not reach the agent; its own sandbox and permission settings decide what it may do without asking.
 - **Agent environment**: each agent inherits the credential-scrubbed Harness environment, including terminal-multiplexer variables, and its own user settings and hooks; startup output such as the pi-acp startup information block appears in the first reply unless the agent's own settings disable it (`quietStartup` for pi).
 - **Auxiliary requests fail**: features that call the selected model for titles or summaries fall back to their non-model behavior or fail on these routes.
 
@@ -155,6 +196,6 @@ Managed by the agent and its provider; the Harness adds only append-only turns t
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-- **Native tool cards and resume** would need a per-Session agent driver in `dsh-agent` instead of a model route, so ACP tool calls become Session events and `session/load` can reopen the agent's own session.
+- **Adapter differences**: agents refine a tool call's title and arguments after announcing it, which is why the adapter waits `toolAnnounceDelayMs`. The scripted agent in [`tests/fake-coding-agent.ts`](tests/fake-coding-agent.ts) reproduces these sequences without a model.
 
 </details>
