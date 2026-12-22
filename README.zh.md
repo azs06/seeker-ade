@@ -2,11 +2,11 @@
 
 [English](README.md) | 中文
 
-Seeker ADE is an agent development environment: a Web UI that drives coding agents such as Claude Code, Codex, pi, and opencode over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, commands, and diffs, asks you to approve its permission requests, and keeps the conversation.
+Seeker ADE is an agent development environment: a Web UI that drives coding agents such as Claude Code, Codex, Gemini CLI, pi, and opencode over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, commands, and diffs, asks you to approve its permission requests, and keeps the conversation.
 
 Seeker ADE is a fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), an open-source agent harness developed by DeepSeek AI and built on an **everything-is-a-plugin** architecture powered by [Cordis](https://github.com/cordiverse/cordis). Seeker ADE is not affiliated with or endorsed by DeepSeek. It adds:
 
-- [`dsh-llm-acp`](packages/experimental/llm-acp/README.md), which offers each ACP agent's models, shows its commands and diffs as cards, and resumes its sessions.
+- [`dsh-llm-acp`](packages/experimental/llm-acp/README.md), which offers each ACP agent's models, shows its commands and diffs as cards, resumes its sessions, and lets one agent ask the others for help, such as a review.
 - The [ADE overlay](apps/cli/config/examples/ade.overlay.yml), which makes Claude Code and the lean **ADE** mode the defaults, turns on worktree Sessions and the change request panel, and turns off plugins for direct model providers, DeepSeek accounts, uploads, and telemetry.
 - The [Seeker ADE brand](packages/experimental/ui-brand-seeker/README.md): the name and dolphin mark in the sidebar, the home page, and the app icons.
 
@@ -22,7 +22,7 @@ Review the [safety notice](SAFETY.zh.md) before running the project. Agents act 
 
 ### Prepare the agents
 
-Install and sign in to each agent you want to use, through its own CLI. opencode serves ACP itself, so its `opencode` command must be on `PATH`. Claude Code, Codex, and pi run through ACP adapters that the overlay starts with `npx`.
+Install and sign in to each agent you want to use, through its own CLI. opencode serves ACP itself, so its `opencode` command must be on `PATH`. The overlay starts Gemini CLI and the ACP adapters of Claude Code, Codex, and pi with `npx`.
 
 ### Run with npx
 

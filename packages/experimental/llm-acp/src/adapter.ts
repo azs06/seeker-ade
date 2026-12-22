@@ -4,7 +4,7 @@
  * @module @deepseek-ai/dsh-llm-acp/adapter
  */
 import { tmpdir } from 'node:os'
-import type { ContentBlock as AcpContentBlock, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
+import type { ContentBlock as AcpContentBlock, McpServer, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-attachment'
@@ -19,13 +19,16 @@ import type {} from '@deepseek-ai/dsh-subprocess'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type { RemotePlan, RemoteToolCall } from './activity.ts'
-import { AGENT_TOOL, field } from './card.ts'
+import { AGENT_MODEL, AGENT_TOOL, field } from './card.ts'
 import { AgentCatalog, type AgentOffer } from './catalog.ts'
-import { AGENT_MODEL } from './config.ts'
 import { AcpConnection, type AcpConnectionSpec } from './connection.ts'
 import type { AgentRoute, Config } from './index.ts'
 import { explicitChoices } from './options.ts'
+import { describeRoster, type RosterAgent, type Teammate } from './roster.ts'
 import { planPrompt, toAcpPrompt, transcriptOf } from './translate.ts'
+import { AgentTeam } from './team.ts'
+import { teamCall } from './team-call.ts'
+import { TeamServer } from './team-server.ts'
 import { assertIdle, RemoteTurn } from './turn.ts'
 
 /**
@@ -41,6 +44,11 @@ function selectOption(request: RequestPermissionRequest, kinds: readonly string[
     ? { outcome: { outcome: 'cancelled' } }
     : { outcome: { outcome: 'selected', optionId: option.optionId } }
 }
+
+const ALLOW = ['allow_once', 'allow_always']
+const REJECT = ['reject_once', 'reject_always']
+/** Kinds of remote tool calls that a teammate without edit permission may not run. */
+const FILE_CHANGES: ReadonlySet<RequestPermissionRequest['toolCall']['kind']> = new Set(['edit', 'delete', 'move'] as const)
 
 /** Facts stored with each reply so a later process can restore the remote session. */
 interface ReplayFacts {
@@ -81,6 +89,9 @@ export class AcpAgentAdapter extends LlmAdapter {
   private readonly turns = new Map<string, { readonly provider: string; readonly turn: RemoteTurn }>()
   /** Agent mode each harness Session chose, by route. */
   private readonly modes = new Map<ConnectionKey, string>()
+  /** Teammates of each harness Session, kept while its agent lives. */
+  private readonly teams = new Map<ConnectionKey, AgentTeam>()
+  private readonly teamServer = new TeamServer()
   private readonly offerListeners = new Set<(provider: string) => void>()
   private readonly catalog: AgentCatalog
   /** Called when a route's models or efforts change. */
@@ -217,6 +228,7 @@ export class AcpAgentAdapter extends LlmAdapter {
       announceDelayMs: this.config.toolAnnounceDelayMs,
       maxOutputChars: this.config.maxToolOutputChars,
       replay,
+      onEnd: () => { this.teams.get(this.keyOf(route.provider, agent.id))?.stop() },
     })
     this.turns.set(agent.id, { provider: route.provider, turn })
     return turn
@@ -255,9 +267,14 @@ export class AcpAgentAdapter extends LlmAdapter {
     }
     const stored = replayFacts(messages, route.provider)
     const resume = stored?.session === agent.id && stored.cwd === cwd ? stored.remoteSession : undefined
+    // A teammate works in the directory it started in, so a moved Session starts new ones.
+    await this.closeTeam(key)
+    const toolServer = await this.teamTools(route, agent, cwd)
+    signal.throwIfAborted()
     const connection = AcpConnection.open({
       ...this.launch(route),
       cwd,
+      ...toolServer === undefined ? {} : { toolServer },
       ...resume === undefined ? {} : { resume },
       answerPermission: (request, promptSignal) => this.answerPermission(route, agent, request, promptSignal),
       onChange: (changed) => { this.catalog.learn(route.provider, changed) },
@@ -273,6 +290,64 @@ export class AcpAgentAdapter extends LlmAdapter {
       throw error
     }
     return remote
+  }
+
+  /** Offer the Session's agent the team tools. */
+  private async teamTools(route: AgentRoute, agent: Agent, cwd: string): Promise<McpServer | undefined> {
+    if (!this.config.teamwork) return undefined
+    const known = async ({ provider, name }: AgentRoute, signal: AbortSignal): Promise<RosterAgent> => {
+      // An unfinished listing leaves the agent reachable by its own name.
+      await Promise.allSettled([this.settleCatalog(provider, signal)])
+      const models = this.catalog.get(provider)?.options.model
+      return { provider, name, ...models === undefined ? {} : { models } }
+    }
+    const roster = (signal: AbortSignal): Promise<RosterAgent[]> =>
+      Promise.all([...this.routes.values()].map(item => known(item, signal)))
+    const team = new AgentTeam({
+      caller: route.name,
+      waitMs: this.config.teamWaitMs,
+      maxAnswerChars: this.config.maxToolOutputChars,
+      roster,
+      open: (teammate, mayEdit, signal) => this.openTeammate(teammate, mayEdit, agent, cwd, signal),
+      note: (label, activity) => { this.turns.get(agent.id)?.turn.note(label, activity) },
+    })
+    const key = this.keyOf(route.provider, agent.id)
+    this.teams.set(key, team)
+    return this.teamServer.address(key, {
+      list: async (search, signal) =>
+        describeRoster(await roster(AbortSignal.any([signal, AbortSignal.timeout(this.config.teamWaitMs)])), search),
+      ask: (names, task, mayEdit, signal) => {
+        const turn = this.turns.get(agent.id)
+        if (turn?.provider !== route.provider || !turn.turn.open) {
+          throw new LlmError('Agents can be asked only while the Session is answering the person.', 'INVALID_REQUEST')
+        }
+        return team.ask(names, task, mayEdit, signal)
+      },
+      wait: signal => team.wait(signal),
+    })
+  }
+
+  /** Start a teammate. It gets no team tools, so it cannot ask further agents. */
+  private openTeammate(
+    teammate: Teammate, mayEdit: () => boolean, agent: Agent, cwd: string, signal: AbortSignal,
+  ): Promise<AcpConnection> {
+    const route = this.route(teammate.provider)
+    return AcpConnection.open({
+      ...this.launch(route),
+      cwd,
+      answerPermission: (request, promptSignal) => {
+        if (FILE_CHANGES.has(request.toolCall.kind) && !mayEdit()) return Promise.resolve(selectOption(request, REJECT))
+        return this.decide(route, agent, request, promptSignal, { name: teammate.label })
+      },
+    }, signal)
+  }
+
+  private async closeTeam(key: ConnectionKey): Promise<void> {
+    this.teamServer.remove(key)
+    const team = this.teams.get(key)
+    if (team === undefined) return
+    this.teams.delete(key)
+    await this.releaseAll(team.release())
   }
 
   private launch(route: AgentRoute): Omit<AcpConnectionSpec, 'cwd' | 'answerPermission'> {
@@ -383,19 +458,21 @@ export class AcpAgentAdapter extends LlmAdapter {
    * @param sessionId - the harness Session.
    * @returns resolves once every closed agent process has exited; failures are logged.
    */
-  close(sessionId: string): Promise<void> {
+  async close(sessionId: string): Promise<void> {
     this.endTurn(sessionId)
     this.turns.delete(sessionId)
     const closing: Remote[] = []
+    const teams: Promise<void>[] = []
     for (const provider of this.routes.keys()) {
       const key = this.keyOf(provider, sessionId)
       this.modes.delete(key)
+      teams.push(this.closeTeam(key))
       const remote = this.remotes.get(key)
       if (remote === undefined) continue
       this.remotes.delete(key)
       closing.push(remote)
     }
-    return this.release(closing)
+    await Promise.all([this.release(closing), ...teams])
   }
 
   /**
@@ -407,7 +484,8 @@ export class AcpAgentAdapter extends LlmAdapter {
     for (const sessionId of this.turns.keys()) this.endTurn(sessionId)
     const closing = [...this.remotes.values()]
     this.remotes.clear()
-    await Promise.all([this.release(closing), this.catalog.dispose()])
+    const teams = [...this.teams.keys()].map(key => this.closeTeam(key))
+    await Promise.all([this.release(closing), ...teams, this.catalog.dispose(), this.teamServer.dispose()])
   }
 
   private keyOf(provider: string, sessionId: string): ConnectionKey {
@@ -457,39 +535,58 @@ export class AcpAgentAdapter extends LlmAdapter {
 
   /** Stop agent processes; a connection that failed to open has nothing to stop. */
   private async release(remotes: readonly Remote[]): Promise<void> {
-    const results = await Promise.allSettled(remotes.map(async remote => (await remote.connection).dispose()))
+    await this.releaseAll(remotes.map(remote => remote.connection))
+  }
+
+  private async releaseAll(connections: readonly Promise<AcpConnection>[]): Promise<void> {
+    const results = await Promise.allSettled(connections.map(async connection => (await connection).dispose()))
     for (const result of results) {
       /* v8 ignore if -- the subprocess provider lost its managed range, or the connection failed to open while closing */
       if (result.status === 'rejected') this.ctx.logger.warn('llm-acp: agent teardown failed: %o', result.reason)
     }
   }
 
-  private async answerPermission(
+  private answerPermission(
+    route: AgentRoute, agent: Agent, request: RequestPermissionRequest, signal: AbortSignal,
+  ): Promise<RequestPermissionResponse> {
+    const callId = this.turns.get(agent.id)?.turn.permissionSubject(request.toolCall)
+    const team = teamCall(request.toolCall.title, request.toolCall.rawInput)
+    // Listing and waiting send nothing; asking an agent shares the task with its provider, so the person decides.
+    if (team?.asks === false && route.permission === 'ask') return Promise.resolve(selectOption(request, ALLOW))
+    return this.decide(route, agent, request, signal, {
+      name: route.name,
+      ...callId === undefined ? {} : { callId },
+      ...team === undefined ? {} : { reason: team.title },
+    })
+  }
+
+  /** Answer by the route's policy, asking the person when it says so. */
+  private async decide(
     route: AgentRoute,
     agent: Agent,
     request: RequestPermissionRequest,
     signal: AbortSignal,
+    subject: { readonly name: string; readonly callId?: ToolCallId; readonly reason?: string },
   ): Promise<RequestPermissionResponse> {
-    const callId = this.turns.get(agent.id)?.turn.permissionSubject(request.toolCall)
     switch (route.permission) {
       case 'allow':
-        return selectOption(request, ['allow_once', 'allow_always'])
+        return selectOption(request, ALLOW)
       case 'reject':
-        return selectOption(request, ['reject_once', 'reject_always'])
+        return selectOption(request, REJECT)
       case 'ask': {
         const approval = this.ctx.get('approval')
-        if (approval === undefined) return selectOption(request, ['reject_once', 'reject_always'])
-        if (this.hasFullAccess(agent)) return selectOption(request, ['allow_once', 'allow_always'])
+        if (approval === undefined) return selectOption(request, REJECT)
+        if (this.hasFullAccess(agent)) return selectOption(request, ALLOW)
         const outcome = await approval.request({
           agent,
-          toolName: `${route.name}: ${request.toolCall.kind ?? 'other'}`,
-          ...callId === undefined ? {} : { callId },
-          reason: request.toolCall.title ?? request.toolCall.toolCallId,
+          toolName: `${subject.name}: ${request.toolCall.kind ?? 'other'}`,
+          ...subject.callId === undefined ? {} : { callId: subject.callId },
+          reason: subject.reason ?? request.toolCall.title ?? request.toolCall.toolCallId,
           signal,
         })
         return outcome === 'allowed-once'
-          ? selectOption(request, ['allow_once', 'allow_always'])
-          : selectOption(request, ['reject_once', 'reject_always'])
+          ? selectOption(request, ALLOW)
+          : selectOption(request, REJECT)
       }
       /* v8 ignore next 2 -- the config schema admits only the policies above */
       default:

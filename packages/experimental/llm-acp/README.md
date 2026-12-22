@@ -1,5 +1,5 @@
 ---
-description: "Agent Client Protocol agents such as Claude Code, Codex, pi, and opencode as selectable model routes, for people who want the Harness Web and Desktop UI as the front end of another coding agent."
+description: "Agent Client Protocol agents such as Claude Code, Codex, Gemini CLI, pi, and opencode as selectable model routes, for people who want the Harness Web and Desktop UI as the front end of another coding agent."
 kind: "package-reference"
 ---
 
@@ -7,7 +7,7 @@ kind: "package-reference"
 
 ## Summary
 
-`dsh-llm-acp` lets a Harness Session talk to an external coding agent over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each configured agent, such as Claude Code, Codex, pi, or opencode, adds a route whose models appear in the model picker. The agent runs its own model, tools, and context in the Session's working directory. Its reply streams back as text, its thoughts as reasoning, and its commands, file changes, and plans as cards. Permission requests go to the Harness approval prompt by default. After a restart, the agent's own session continues when the agent supports it.
+`dsh-llm-acp` lets a Harness Session talk to an external coding agent over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each configured agent, such as Claude Code, Codex, or Gemini CLI, adds a route whose models appear in the model picker. The agent runs its own model, tools, and context in the Session's working directory. Its reply streams back as text, its thoughts as reasoning, and its commands, file changes, and plans as cards. Permission requests go to the Harness approval prompt by default. An agent can ask the other agents and their models for help, such as a review.
 
 ## Table of Contents
 
@@ -23,9 +23,9 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## Use this package
 
-Install and sign in to each agent you configure. opencode serves ACP itself (`opencode acp`); Claude Code, Codex, and pi run through their ACP adapters `@agentclientprotocol/claude-agent-acp`, `@agentclientprotocol/codex-acp`, and `pi-acp`, which use the same local sign-in as the agent's own CLI. The package does not install or sign in to any agent.
+Install and sign in to each agent you configure. opencode (`opencode acp`) and Gemini CLI (`gemini --acp`) serve ACP themselves; Claude Code, Codex, and pi run through their ACP adapters `@agentclientprotocol/claude-agent-acp`, `@agentclientprotocol/codex-acp`, and `pi-acp`, which use the same local sign-in as the agent's own CLI. The package does not install or sign in to any agent.
 
-The [ADE guide](../../../docs/user/guide/ade.md) starts the Web UI with a ready overlay that also selects a lean agent mode and turns off plugins these routes do not use. In another composition, declare this package as a dependency, then add a profile patch. The following patch exposes all four agents and makes Claude Code the default model for new Sessions:
+The [ADE guide](../../../docs/user/guide/ade.md) starts the Web UI with a ready overlay that also selects a lean agent mode and turns off plugins these routes do not use. In another composition, declare this package as a dependency, then add a profile patch. The following patch exposes five agents and makes Claude Code the default model for new Sessions:
 
 ```yaml
 - insert:
@@ -41,6 +41,10 @@ The [ADE guide](../../../docs/user/guide/ade.md) starts the Web UI with a ready 
             name: Codex
             command: npx
             args: ['-y', '@agentclientprotocol/codex-acp']
+          - provider: gemini
+            name: Gemini CLI
+            command: npx
+            args: ['-y', '@google/gemini-cli', '--acp']
           - provider: pi
             name: pi
             command: npx
@@ -77,6 +81,8 @@ From a source checkout, pass the patch to the Web profile with `pnpm dsh web --p
 | `discoveryCommandsMs` | `2000` | How long a background listing waits for slash commands after the models arrive |
 | `toolAnnounceDelayMs` | `300` | Quiet time after a tool call's last update before the call is recorded |
 | `maxToolOutputChars` | `200000` | Recording limit, in characters, for one tool call's output and for its file changes |
+| `teamwork` | `true` | Give each agent tools to ask the other configured agents and their models for help |
+| `teamWaitMs` | `45000` | Longest time one team tool call waits for answers; agents limit how long a tool may run |
 
 The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-llm-acp) lists every accepted field. Configuration with no agent, a repeated or empty provider id, or a time outside the timer range fails at load.
 
@@ -91,6 +97,8 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 - **Cancellation.** Stopping a turn sends `session/cancel`; the remote session stays usable. An agent that does not acknowledge within `cancelGraceMs` is stopped, and the next message starts a new process. A turn that the agent ends as cancelled on its own, for example after a declined permission request, completes normally with its text so far.
 - **Switching agents.** Selecting another route in the same Session starts that agent with the earlier person and assistant text as a transcript. Returning to a route sends it only the exchanges it missed.
 - **Permission prompts.** With `ask`, the Harness approval prompt names the route and the agent's tool kind and shows the agent's tool title as the reason. The **Full access** access mode answers each request with the agent's allow option without asking; an approval policy of `never` in any other sandbox mode declines. Without a composed approval service, `ask` declines.
+- **Asking other agents.** An agent that accepts HTTP tool servers gets the tools `list_agents`, `ask_agents`, and `wait_for_agents`, so a person can write "fix this, then get a review from @gpt and @fable". A name is an agent's id or name, or a model the agent itself reported: `@opus`, `@gpt`, or `@opus:opencode` when several agents offer it. A partial name prefers the model the agent currently uses, and among several agents the one configured first. The composer lists agents and their models under `@`. Each asked agent runs as its own process in the same directory, shows its finished actions as reasoning lines, and keeps its conversation for later questions while the Session's agent lives. Its work stops when the turn ends.
+- **Permissions of asked agents.** The person approves each `ask_agents` call like any other tool call. Unless the call sets `may_edit`, the asked agent is told to change no file, and its requests to edit, delete, or move files are declined. Its other requests follow its own route's `permission`, and a prompt names it. An asked agent gets no team tools, so it cannot ask further agents.
 - **Continuation after restart.** When the agent supports `session/resume` or `session/load`, a stored Session reopens the agent's own session. When the agent does not support it or no longer has the session, the first prompt includes the earlier person and assistant text as a transcript. A forked Session always starts from the transcript, so two Sessions never share one remote session.
 
 ### Failure and recovery
@@ -117,10 +125,14 @@ Failed turns are never retried: the route's retry policy allows no retries becau
 | [`src/turn.ts`](src/turn.ts) | One remote prompt divided into Harness steps |
 | [`src/activity.ts`](src/activity.ts) | Merges the updates of one remote tool call or plan |
 | [`src/tool.ts`](src/tool.ts) | The `agent_tool` tool, offered only to Agents on these routes |
+| [`src/team.ts`](src/team.ts) | The agents one Session asked: their processes, tasks, and answers |
+| [`src/team-server.ts`](src/team-server.ts) | The loopback HTTP tool server, with one secret per Session |
+| [`src/team-call.ts`](src/team-call.ts) | Recognizes team tool calls by their titles |
+| [`src/roster.ts`](src/roster.ts) | Finds the agent and model a name selects |
 | [`src/commands.ts`](src/commands.ts) | `/mode` and the agent's own slash commands |
 | [`src/translate.ts`](src/translate.ts) | Pure mapping between request messages and ACP prompts, and between ACP updates and stream chunks |
 | [`src/card.ts`](src/card.ts) | Recorded call facts shared by the Host and the card |
-| [`src/client/`](src/client/) | The Web card, which uses the conversation's labels and the shared diff and terminal blocks |
+| [`src/client/`](src/client/) | The Web card, which uses the conversation's labels and the shared diff and terminal blocks, and the `@` menu entries |
 
 ### Request mapping
 
@@ -162,6 +174,20 @@ Each turn sends only the new input; the agent keeps its own history and context.
 
 Managed by the agent and its provider; the Harness adds only append-only turns to one remote session.
 
+### Team tools
+
+#### What the model sees
+
+The external agent sees a tool server named `teammates` with three tools and a short instruction that a name such as `@opus` is an agent or model, not a file. An asked agent receives a sentence that names the asking agent and says whether it may change files, followed by the task. The asking agent receives one section per answer, each up to `maxToolOutputChars` characters.
+
+#### Token effect
+
+The tool definitions join the external agent's own tool list. Each asked agent uses tokens of its own account.
+
+#### KV Cache effect
+
+Managed by each agent and its provider.
+
 ### Recorded tool calls
 
 #### What the model sees
@@ -180,6 +206,8 @@ Calls append to the history. Selecting a Harness model removes `agent_tool` from
 
 <a id="known-limitations-and-deferred-work"></a>
 
+- **Read-only is a request**: an agent whose own settings let it edit without asking can still change files while it reviews.
+- **pi can be asked but cannot ask**: its adapter accepts no tool servers.
 - **Images only**: files and other attachments are not forwarded; mention a path instead, and the agent reads it.
 - **Efforts of the current model**: the picker shows the efforts the agent reported for its current model; an effort that the chosen model does not accept is ignored.
 - **`/mode` is not stored**: after a restart, the agent starts in its own default mode.

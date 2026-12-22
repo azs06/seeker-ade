@@ -13,7 +13,7 @@ import LlmRuntime from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import LocalSubprocess from '@deepseek-ai/dsh-subprocess-local'
 import * as LlmAcp from '../src/index.ts'
-import { AGENT_MODEL } from '../src/config.ts'
+import { AGENT_MODEL } from '../src/card.ts'
 
 type SessionId = NonNullable<GenerateOptions['sessionId']>
 

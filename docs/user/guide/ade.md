@@ -1,12 +1,12 @@
 ---
-description: "Use the Web UI as the front end for Claude Code, Codex, pi, and opencode over the Agent Client Protocol, with plugins they do not use turned off."
+description: "Use the Web UI as the front end for Claude Code, Codex, Gemini CLI, pi, and opencode over the Agent Client Protocol, with plugins they do not use turned off."
 ---
 
 # Use the Web UI with external coding agents
 
 ## Summary
 
-The [ADE overlay](../../../apps/cli/config/examples/ade.overlay.yml) turns the `web` profile into a front end for coding agents that speak the Agent Client Protocol (ACP). Claude Code, Codex, pi, and opencode appear in the model picker. New Sessions start with Claude Code and the lean **ADE** mode. The Seeker ADE name and dolphin mark replace the official brand, and plugins for direct model providers, DeepSeek accounts, uploads, telemetry, and the Harness agent's own tools are turned off; an opt-in second overlay brings back DeepSeek Harness's own agent with a DeepSeek API key. Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, commands, and file changes, asks you to approve its permission requests, and keeps the conversation. You can start a Session in its own Git worktree and review its changes and pull requests.
+The [ADE overlay](../../../apps/cli/config/examples/ade.overlay.yml) turns the `web` profile into a front end for coding agents that speak the Agent Client Protocol (ACP). Claude Code, Codex, Gemini CLI, pi, and opencode appear in the model picker. New Sessions start with Claude Code and the lean **ADE** mode. The Seeker ADE name and dolphin mark replace the official brand, and plugins for direct model providers, DeepSeek accounts, uploads, telemetry, and the Harness agent's own tools are turned off; an opt-in second overlay brings back DeepSeek Harness's own agent with a DeepSeek API key. Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, commands, and file changes, asks you to approve its permission requests, and keeps the conversation. You can start a Session in its own Git worktree and review its changes and pull requests.
 
 ## Table of Contents
 
@@ -22,7 +22,7 @@ The [ADE overlay](../../../apps/cli/config/examples/ade.overlay.yml) turns the `
 <a id="prepare-the-agents"></a>
 ## Prepare the agents
 
-Install and sign in to each agent you want to use, through its own CLI. opencode serves ACP itself, so its `opencode` command must be on `PATH`. Claude Code, Codex, and pi run through ACP adapters that the overlay starts with `npx`, so they also need Node.js and npm; each adapter uses the same sign-in as the agent's own CLI. At launch, the Web UI starts each agent once in the background to list its models; it sends no prompt. An agent you do not install fails only when you select it. The overlay configures these four agents because they were tested with it; any other agent that speaks ACP can be added as another `agents` entry. Listing an agent does not imply endorsement by or affiliation with its maker.
+Install and sign in to each agent you want to use, through its own CLI. opencode serves ACP itself, so its `opencode` command must be on `PATH`. The overlay starts Gemini CLI and the ACP adapters of Claude Code, Codex, and pi with `npx`, so they also need Node.js and npm; each adapter uses the same sign-in as the agent's own CLI. At launch, the Web UI starts each agent once in the background to list its models; it sends no prompt. An agent you do not install fails only when you select it. The overlay configures these four agents because they were tested with it; any other agent that speaks ACP can be added as another `agents` entry. Listing an agent does not imply endorsement by or affiliation with its maker.
 
 Each agent also reads its own settings. For example, a Claude Code permission mode of `auto` lets it edit files without asking the Web UI.
 
@@ -57,7 +57,8 @@ These commands use `$DSH_HOME`, or `~/.dsh` when it is unset; set `DSH_HOME` on 
 <a id="work-with-agents"></a>
 ## Work with agents
 
-- **Choose an agent.** Pick Claude Code, Codex, pi, or opencode in the model picker. The first entry, named after the agent, uses the model configured in its own settings; the agent's other models and reasoning efforts follow once it is installed and signed in.
+- **Choose an agent.** Pick Claude Code, Codex, Gemini CLI, pi, or opencode in the model picker. The first entry, named after the agent, uses the model configured in its own settings; the agent's other models and reasoning efforts follow once it is installed and signed in.
+- **Ask another agent.** Tell the agent you work with whom to ask, for example "Fix the login bug, then get a review from @gpt and @fable". It asks them itself and continues with their answers. Type `@` to find an agent, or `@` and part of a model name to find a model; the names come from each installed and signed-in agent. The asked agents work in the same directory and change no files unless you ask for that. pi can be asked but cannot ask others. The [agent reference](../../../packages/experimental/llm-acp/README.md#use-this-package) describes names and permissions.
 - **Approve requests.** When an agent asks before running a command or writing a file, the Web UI shows **Reject** and **Allow once**. The agent decides how to continue after a rejection; when it ends the turn as cancelled, the turn completes normally with its text so far.
 - **Choose the access mode.** The access mode controls only how the agent's permission requests are answered: **Workspace Write** shows each request for approval, and **Full access** allows every request without asking. The agent's own sandbox and permission settings decide what it may do without asking.
 - **Switch agents.** Selecting another agent in the same Session starts it with the earlier conversation as a transcript, so it can continue the work.

@@ -14,6 +14,7 @@ import {
   type ContentBlock as AcpContentBlock,
   type InitializeResponse,
   type LoadSessionResponse,
+  type McpServer,
   type NewSessionRequest,
   type RequestPermissionRequest,
   type RequestPermissionResponse,
@@ -40,6 +41,8 @@ export interface AcpConnectionSpec {
   readonly disposeGraceMs: number
   /** How long an agent may take to acknowledge a cancelled prompt. */
   readonly cancelGraceMs: number
+  /** Tool server offered to the agent when it accepts one over HTTP. */
+  readonly toolServer?: McpServer
   /** Remote session to continue when the agent can restore it. */
   readonly resume?: string
   /** Spawn through the subprocess seam. */
@@ -89,7 +92,8 @@ async function openSession(agent: ClientContext, spec: AcpConnectionSpec): Promi
     // The agent serves its own filesystem and terminal.
     clientCapabilities: {},
   })
-  const place: NewSessionRequest = { cwd: spec.cwd, mcpServers: [] }
+  const accepts = info.agentCapabilities?.mcpCapabilities?.http === true
+  const place: NewSessionRequest = { cwd: spec.cwd, mcpServers: accepts && spec.toolServer !== undefined ? [spec.toolServer] : [] }
   if (spec.resume !== undefined) {
     const capabilities = info.agentCapabilities
     const resumes = capabilities?.sessionCapabilities?.resume !== undefined && capabilities.sessionCapabilities.resume !== null

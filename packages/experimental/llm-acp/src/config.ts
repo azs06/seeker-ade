@@ -6,9 +6,6 @@ import { LlmError } from '@deepseek-ai/dsh-llm'
 import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import type { Config } from './index.ts'
 
-/** Model id every route lists: the agent keeps the model its own settings choose. */
-export const AGENT_MODEL = 'agent'
-
 /**
  * Validate settings that the schema cannot express.
  * @param config - schema-validated settings.
@@ -22,7 +19,7 @@ export function assertConfig(config: Config): void {
     if (seen.has(route.provider)) throw new LlmError(`llm-acp: provider "${route.provider}" is configured twice`, 'INVALID_CONFIG')
     seen.add(route.provider)
   }
-  const timers = ['disposeEofGraceMs', 'disposeGraceMs', 'cancelGraceMs', 'discoveryTimeoutMs', 'discoveryCommandsMs', 'toolAnnounceDelayMs'] as const
+  const timers = ['disposeEofGraceMs', 'disposeGraceMs', 'cancelGraceMs', 'discoveryTimeoutMs', 'discoveryCommandsMs', 'toolAnnounceDelayMs', 'teamWaitMs'] as const
   for (const key of timers) {
     if (config[key] <= 0 || config[key] > MAX_TIMER_DELAY_MS) {
       throw new LlmError(`llm-acp: ${key} must be positive and at most ${MAX_TIMER_DELAY_MS}`, 'INVALID_CONFIG')

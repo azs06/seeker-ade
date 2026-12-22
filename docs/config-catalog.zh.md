@@ -2933,6 +2933,10 @@ export interface Config {
   toolAnnounceDelayMs: number
   /** Recording limit, in characters, for one tool call's output and for its file changes. */
   maxToolOutputChars: number
+  /** Give each agent tools to ask the other configured agents and their models for help. */
+  teamwork: boolean
+  /** Longest time one team tool call waits for answers; agents limit how long a tool may run (ms). */
+  teamWaitMs: number
 }
 
 /** One ACP agent exposed as a provider route. */

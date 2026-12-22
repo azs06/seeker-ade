@@ -9,7 +9,8 @@ import LlmRuntime, { createMessage } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, RequestMessage, StreamChunk } from '@deepseek-ai/dsh-llm'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import * as acp from '../src/index.ts'
-import { AGENT_MODEL, assertConfig } from '../src/config.ts'
+import { AGENT_MODEL } from '../src/card.ts'
+import { assertConfig } from '../src/config.ts'
 
 type SessionId = NonNullable<GenerateOptions['sessionId']>
 
@@ -59,7 +60,7 @@ async function setup({ env = {}, permission = 'ask', approval = 'absent', workin
     discoveryTimeoutMs: 10_000,
     discoveryCommandsMs: 100,
     toolAnnounceDelayMs: 50,
-    maxToolOutputChars: 1_000,
+    maxToolOutputChars: 1_000, teamwork: true, teamWaitMs: 45_000,
   })
   await fiber
   return { ctx, cwd, approvals, fiber, agents }
@@ -298,7 +299,7 @@ describe('llm-acp', () => {
     const route = { provider: 'a', name: 'A', command: 'x', args: [], env: {}, permission: 'ask' as const, contextWindow: 1 }
     const base = {
       disposeEofGraceMs: 1, disposeGraceMs: 1, cancelGraceMs: 1, discoverModels: false, discoveryTimeoutMs: 1,
-      discoveryCommandsMs: 1, toolAnnounceDelayMs: 1, maxToolOutputChars: 1,
+      discoveryCommandsMs: 1, toolAnnounceDelayMs: 1, maxToolOutputChars: 1, teamwork: true, teamWaitMs: 45_000,
     }
     expect(() => { assertConfig({ ...base, agents: [] }) }).toThrow(/at least one agent/)
     expect(() => { assertConfig({ ...base, agents: [route, route] }) }).toThrow(/configured twice/)

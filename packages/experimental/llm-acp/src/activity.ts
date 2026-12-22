@@ -6,6 +6,7 @@
 import type { ToolCall, ToolCallContent, ToolCallUpdate } from '@agentclientprotocol/sdk'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
+import { teamCall } from './team-call.ts'
 import { field, type AgentDiff, type AgentPlanEntry, type AgentToolCall, type AgentToolOutcome } from './card.ts'
 
 /** Settled facts of one agent tool call. */
@@ -82,7 +83,7 @@ export class RemoteToolCall {
 
   /** Whether the call delegates to a subagent, whose own activity streams while it runs. */
   get delegates(): boolean {
-    return this.kind === 'think'
+    return this.kind === 'think' || teamCall(this.title, this.rawInput) !== undefined
   }
 
   /**
@@ -120,6 +121,8 @@ export class RemoteToolCall {
    * @returns the current title, kind, command, and paths.
    */
   describe(): AgentToolCall {
+    const team = teamCall(this.title, this.rawInput)
+    if (team !== undefined) return { kind: 'think', title: team.title }
     const command = this.kind === 'execute' ? commandText(this.rawInput) : undefined
     const paths = [...new Set([...this.paths, ...this.diffs().map(diff => diff.path)])]
     return {

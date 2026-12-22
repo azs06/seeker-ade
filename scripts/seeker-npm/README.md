@@ -1,6 +1,6 @@
 # Seeker ADE
 
-Seeker ADE is a Web UI for coding agents that speak the Agent Client Protocol (ACP): Claude Code, Codex, pi, and opencode. It is a fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) and is not affiliated with or endorsed by DeepSeek. Source and documentation: [github.com/azs06/seeker-ade](https://github.com/azs06/seeker-ade).
+Seeker ADE is a Web UI for coding agents that speak the Agent Client Protocol (ACP): Claude Code, Codex, Gemini CLI, pi, and opencode. It is a fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) and is not affiliated with or endorsed by DeepSeek. Source and documentation: [github.com/azs06/seeker-ade](https://github.com/azs06/seeker-ade).
 
 ## Run
 
@@ -19,6 +19,7 @@ To also use DeepSeek models through DeepSeek Harness's own agent, run `npx seeke
 ## What you can do
 
 - Pick the agent, its model, and its reasoning effort in the model picker, and choose a mode such as planning with `/mode`.
+- Let one agent ask others for a review: "Fix this, then get a review from @gpt and @fable". Type `@` to see the agents and the models each one reports.
 - Follow commands, diffs, and plans as cards, and approve the agent's permission requests.
 - Start a Session in its own Git worktree and review local changes and pull requests. GitHub status needs a signed-in `gh`; on Linux, Git information needs the `bubblewrap` package.
 - Continue a Session after a restart in the agent's own session, when the agent supports it.

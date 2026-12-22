@@ -23,6 +23,8 @@ export interface RemoteTurnOptions {
   readonly maxOutputChars: number
   /** Replay facts stored with each finished step. */
   readonly replay: unknown
+  /** Called when the turn is cancelled, and each time the remote prompt and its follow-ups have ended. */
+  readonly onEnd?: () => void
 }
 
 type Recorded = RemoteToolCall | RemotePlan
@@ -52,6 +54,7 @@ export class RemoteTurn {
    * @param options - recording choices.
    */
   constructor(private readonly connection: AcpConnection, prompt: AcpContentBlock[], private readonly options: RemoteTurnOptions) {
+    this.cancellation.signal.addEventListener('abort', () => { options.onEnd?.() }, { once: true })
     this.running = this.run(prompt)
   }
 
@@ -79,6 +82,15 @@ export class RemoteTurn {
    */
   cancel(reason?: unknown): void {
     this.cancellation.abort(reason)
+  }
+
+  /**
+   * Add one reasoning line about work outside the remote session.
+   * @param label - who did it.
+   * @param activity - what was done.
+   */
+  note(label: string, activity: string): void {
+    this.push(toolLine(label, activity))
   }
 
   /**
@@ -186,6 +198,7 @@ export class RemoteTurn {
     this.flush()
     for (const call of this.tools.values()) this.finish(call, failure)
     this.tools.clear()
+    this.options.onEnd?.()
     this.wake?.()
   }
 

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** Agent tool card states drawn from recorded calls and results. */
+import type { InputTriggerSource } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -147,9 +148,22 @@ describe('AgentToolCard', () => {
       .toEqual(['terminal.signal', 'terminal.expandAria', 'terminal.expandRest'])
   })
 
-  it('registers one card with the conversation dictionary', () => {
+  it('registers the card and the agent names read from the model catalog', async () => {
     const register = vi.fn()
-    apply({ slots: { inject: (_name: string, run: () => void) => { run() }, register } } as never)
+    const registerSource = vi.fn()
+    const catalog = vi.fn()
+      .mockResolvedValueOnce({ ok: true, value: { groups: [{ id: 'codex', name: 'Codex', models: [{ id: 'agent', name: 'Codex' }] }] } })
+      .mockResolvedValueOnce({ ok: false, error: { code: 'gone', message: 'no host' } })
+    const scope = { effect: (run: () => void) => { run() }, inputTriggers: { registerSource }, remote: { models: { catalog } } }
+    apply({
+      slots: { inject: (_name: string, run: () => void) => { run() }, register },
+      inject: (_names: string[], run: (ctx: object) => void) => { run(scope) },
+    } as never)
+    expect(registerSource).toHaveBeenCalledOnce()
+    const source = registerSource.mock.calls[0]?.[0] as InputTriggerSource
+    const request = { query: '', signal: new AbortController().signal } as never
+    expect(await source.candidates({} as never, request)).toHaveLength(1)
+    await expect(source.candidates({} as never, request)).rejects.toThrow('gone: no host')
     expect(inject).toEqual(['slots'])
     expect(register).toHaveBeenCalledWith({ name: 'tool.call.toolview', key: AGENT_TOOL, locale: 'conversation' }, AgentToolCard)
   })

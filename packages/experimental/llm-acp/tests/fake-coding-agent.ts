@@ -15,19 +15,24 @@
  * only through `session/set_mode`.
  * `FAKE_LEGACY=none` restores nothing. `FAKE_ALTERNATE` names a file that makes every second
  * process offer no modes and only the default model; `FAKE_STALL=1` never opens a session.
+ * `tool <name> <json>;` calls a tool of the offered Model Context Protocol server, after asking permission.
+ * `refuse` and `silent` end the turn without an answer.
  * @module @deepseek-ai/dsh-llm-acp/tests/fake-coding-agent
  */
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { Readable, Writable } from 'node:stream'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import {
   agent as createAcpAgentApp, methods, ndJsonStream, PROTOCOL_VERSION, RequestError,
-  type RequestPermissionResponse, type SessionConfigOption, type SessionUpdate, type StopReason,
+  type McpServer, type RequestPermissionResponse, type SessionConfigOption, type SessionUpdate, type StopReason,
 } from '@agentclientprotocol/sdk'
 
 const {
   FAKE_STORE: store, FAKE_GO: go, FAKE_DEAF: deaf, FAKE_LOCKED: locked,
   FAKE_LEGACY: legacy, FAKE_ALTERNATE: alternate, FAKE_STALL: stall,
 } = process.env
+/** Tool server the client offered. */
+let tools: McpServer | undefined
 const settings = { model: 'default', effort: 'medium', mode: 'default' }
 const reduced = alternate !== undefined && existsSync(alternate)
 if (alternate !== undefined) {
@@ -61,6 +66,20 @@ const restore = (id: string): void => {
   sessionId = id
 }
 
+/** Call one tool of the offered server, as a real agent's Model Context Protocol client does. */
+async function callTool(name: string, args: Record<string, unknown>): Promise<{ text: string; failed: boolean }> {
+  if (tools === undefined || !('url' in tools)) return { text: 'no tool server', failed: true }
+  const client = new Client({ name: 'fake-coding-agent', version: '1' })
+  const headers = Object.fromEntries(tools.headers.map(header => [header.name, header.value]))
+  await client.connect(new StreamableHTTPClientTransport(new URL(tools.url), { requestInit: { headers } }))
+  try {
+    const { content, isError } = await client.callTool({ name, arguments: args })
+    return { text: content.map(item => item.type === 'text' ? item.text : '').join(''), failed: isError === true }
+  } finally {
+    await client.close()
+  }
+}
+
 const announceCommands = (notify: (update: SessionUpdate) => Promise<void>): void => {
   setTimeout(() => {
     void notify({
@@ -79,12 +98,14 @@ const app = createAcpAgentApp({ name: 'fake-coding-agent' })
     protocolVersion: PROTOCOL_VERSION,
     agentCapabilities: {
       promptCapabilities: { image: true },
+      mcpCapabilities: { http: true },
       loadSession: legacy === '1',
       ...legacy === undefined ? { sessionCapabilities: { resume: {} } } : {},
     },
     authMethods: [],
   }))
-  .onRequest(methods.agent.session.new, ({ client }) => {
+  .onRequest(methods.agent.session.new, ({ params, client }) => {
+    tools = params.mcpServers[0]
     if (stall === '1') return new Promise(() => { /* never answered */ })
     if (locked === '1') throw RequestError.authRequired()
     sessionId = `remote-${process.pid}`
@@ -119,9 +140,28 @@ const app = createAcpAgentApp({ name: 'fake-coding-agent' })
     prompts++
     const send = (update: SessionUpdate): Promise<void> => client.notify(methods.client.session.update, { sessionId, update })
     const text = params.prompt.flatMap(block => block.type === 'text' ? [block.text] : []).join('|')
-    const has = (word: string): boolean => (params.prompt.at(-1)?.type === 'text' ? text.split('|').at(-1) ?? '' : text).includes(word)
+    const input = (params.prompt.at(-1)?.type === 'text' ? text.split('|').at(-1) ?? '' : text).split('\n\n').at(-1) ?? ''
+    const has = (word: string): boolean => input.includes(word)
     const cancelled = new Promise<'cancelled'>((resolve) => { cancel = () => { resolve('cancelled') } })
 
+    const calls = [...input.matchAll(/tool (\S+) (\{.*?\});/gu)]
+    for (const [index, [, name = '', argumentsJson = '']] of calls.entries()) {
+      const rawInput = JSON.parse(argumentsJson) as Record<string, unknown>
+      const toolCall = { toolCallId: `t${prompts}-${index}`, title: `teammates: ${name}`, kind: 'other' as const, rawInput }
+      await send({ sessionUpdate: 'tool_call', ...toolCall, status: 'pending' })
+      const { outcome }: RequestPermissionResponse = await client.request(methods.client.session.requestPermission, {
+        sessionId, toolCall, options: [{ optionId: 'yes', name: 'Allow', kind: 'allow_once' }, { optionId: 'no', name: 'Reject', kind: 'reject_once' }],
+      })
+      const allowed = outcome.outcome === 'selected' && outcome.optionId === 'yes'
+      const result = allowed ? await callTool(name, rawInput) : { text: 'declined', failed: true }
+      await send({
+        sessionUpdate: 'tool_call_update', toolCallId: toolCall.toolCallId, status: result.failed ? 'failed' : 'completed',
+        content: [{ type: 'content', content: { type: 'text', text: result.text } }],
+      })
+    }
+    if (calls.length > 0) return { stopReason: 'end_turn' }
+    if (has('refuse')) return { stopReason: 'refusal' }
+    if (has('silent')) return { stopReason: 'end_turn' }
     if (has('work')) {
       await send({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'looking' } })
       await send({ sessionUpdate: 'tool_call', toolCallId: 'r', title: 'Read', kind: 'read', status: 'pending' })

@@ -69,6 +69,10 @@ export interface Config {
   toolAnnounceDelayMs: number
   /** Recording limit, in characters, for one tool call's output and for its file changes. */
   maxToolOutputChars: number
+  /** Give each agent tools to ask the other configured agents and their models for help. */
+  teamwork: boolean
+  /** Longest time one team tool call waits for answers; agents limit how long a tool may run (ms). */
+  teamWaitMs: number
 }
 
 const AgentRoute: z<AgentRoute> = z.object({
@@ -91,6 +95,8 @@ export const Config: z<Config> = z.object({
   discoveryCommandsMs: z.natural().default(2_000).description('How long a background listing waits for slash commands after the models arrive (ms).'),
   toolAnnounceDelayMs: z.natural().default(300).description('Quiet time after a tool call\'s last update before the call is recorded (ms).'),
   maxToolOutputChars: z.natural().min(1).default(200_000).description('Recording limit, in characters, for one tool call\'s output and for its file changes.'),
+  teamwork: z.boolean().default(true).description('Give each agent tools to ask the other configured agents and their models for help.'),
+  teamWaitMs: z.natural().default(45_000).description('Longest time one team tool call waits for answers; agents limit how long a tool may run (ms).'),
 })
 
 /**

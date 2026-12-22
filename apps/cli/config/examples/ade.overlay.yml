@@ -1,5 +1,5 @@
 # Turns a Web profile into a front end for coding agents that speak the Agent
-# Client Protocol: Claude Code, Codex, pi, and opencode become model routes
+# Client Protocol: Claude Code, Codex, Gemini CLI, pi, and opencode become model routes
 # through @deepseek-ai/dsh-llm-acp, new Sessions default to Claude Code with
 # the lean `ade` preset, the Seeker ADE brand replaces the official one, the
 # change request panel and worktree Sessions are on, and rows that only serve
@@ -21,6 +21,10 @@
             name: Codex
             command: npx
             args: ['-y', '@agentclientprotocol/codex-acp']
+          - provider: gemini
+            name: Gemini CLI
+            command: npx
+            args: ['-y', '@google/gemini-cli', '--acp']
           - provider: pi
             name: pi
             command: npx

@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write README.md
 /seeker-ade:
-  en: d49d07e731b70912
-  zh: 9d6d2b0f0d287434
+  en: 91b0fcb2f589457e
+  zh: 3dcd47cfa08e980d
 /seeker-ade/developer-preview:
   en: 65984bbbfab7b84c
   zh: 65984bbbfab7b84c
@@ -12,8 +12,8 @@
   en: 4e0248e4c6474fc6
   zh: 4e0248e4c6474fc6
 /seeker-ade/run/prepare-the-agents:
-  en: e61513620bc308ad
-  zh: e61513620bc308ad
+  en: 718483a24815ab5f
+  zh: 718483a24815ab5f
 /seeker-ade/run/run-with-npx:
   en: 81cc1909fd174967
   zh: 81cc1909fd174967

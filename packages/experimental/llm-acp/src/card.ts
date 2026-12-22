@@ -4,6 +4,9 @@
  * @module @deepseek-ai/dsh-llm-acp/card
  */
 
+/** Model id every route lists: the agent keeps the model its own settings choose. */
+export const AGENT_MODEL = 'agent'
+
 /** Wire name of the Harness tool that records an external agent's tool activity. */
 export const AGENT_TOOL = 'agent_tool'
 

@@ -69,7 +69,7 @@ export function readOptions(
 }
 
 /** Value agents use for "keep my own default", which the Harness already offers as the unset choice. */
-const AGENT_DEFAULT = 'default'
+export const AGENT_DEFAULT = 'default'
 
 /**
  * List the choices of a setting that differ from the agent's own default.
