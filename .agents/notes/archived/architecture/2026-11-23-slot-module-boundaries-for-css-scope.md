@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-23-slot-module-boundaries-for-css-scope.zh.md)
-
 ## Problem
 
 Package A uses the `Tree` Component Factory from B and supplies a button for `tail`. A wants its button rules to stop at B's tree but apply again to its own button inside the tree. Package C can fill the same `Tree:tail` with its own button. The position is the same in both calls; the package that supplied the content is not.

@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-01-preset-choice-without-a-recorded-preset.zh.md)
-
 ## Problem
 
 A Session's preset was selectable only before its first turn, and the choice lived on the new-session screen alone. A Session can reach the Web GUI with turns and no recorded preset: the DeepSeek chat importer writes logs without an Agent, and profiles without a roster, such as the SDK and headless ones, create Sessions that record none. Opening such a Session composed its Agent under the new-task default of that moment without logging it. The person had no way to choose the preset, the registry refused `select` because turns existed, the header named nothing, and a later change of the default moved the Session to another composition on its next resume.

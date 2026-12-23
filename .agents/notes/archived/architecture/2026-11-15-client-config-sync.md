@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-15-client-config-sync.zh.md)
-
 ## Problem
 
 Host plugin configuration updates live: when only volatile fields change, the Loader commits the references in place and emits `loader/volatile-update` without remounting the plugin. The browser has no matching path:

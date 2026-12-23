@@ -1,7 +1,5 @@
 # apps/web browser e2e
 
-English | [中文](README.zh.md)
-
 These tests boot the real web composition in-process and drive it with real browsers over real HTTP. Chromium runs the full lane; the [model and reasoning picker scenario](declared-reasoning.e2e.ts) also runs in WebKit to cover native mouse focus behavior. [Session replay recovery](session-replay-reload.e2e.ts) also runs in WebKit, sharing the `fresh-round-trip` recording and expected output without rewriting them. It covers active-stream reload, completed-turn reload, and reopening a Session. The lane's mechanics — modes, fixtures, goldens, and the deliberate composition divergences from `dsh web` — are documented in [`scaffold.ts`](scaffold.ts).
 
 After installing workspace dependencies, install the browsers and their system dependencies from the repository root:
@@ -10,7 +8,7 @@ After installing workspace dependencies, install the browsers and their system d
 pnpm --filter @deepseek-ai/dsh-web-frontend exec playwright install --with-deps chromium webkit
 ```
 
-On Linux, `--with-deps` installs dependencies through the system package manager. The persistent CI VM must provide these dependencies through image maintenance; CI installs only the browser binaries, as required by the [failover runbook](../../../.agents/notes/implemented/process/2026-07-26-ci-failover-runbook.md).
+On Linux, `--with-deps` installs dependencies through the system package manager.
 
 Ordinary scenarios begin with no registered Workspace or Session and a durable marker recording a removed default Workspace, so explicit folder-selection scenarios retain control of their cwd. `launchWebScaffold({ firstUse: true })` leaves initialization eligible for startup scenarios.
 

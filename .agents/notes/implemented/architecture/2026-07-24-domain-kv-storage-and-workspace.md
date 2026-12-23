@@ -2,8 +2,6 @@
 
 Status: implemented
 
-English | [中文](2026-07-24-domain-kv-storage-and-workspace.zh.md)
-
 ## Problem
 
 A Workspace has a durable identity, a directory and an ordered set of Sessions. None of these records belongs to a single Session log. Workspace settings favor readable files while frequently updated records such as projection checkpoints need inexpensive point writes.

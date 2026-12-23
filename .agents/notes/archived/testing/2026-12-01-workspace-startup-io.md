@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-01-workspace-startup-io.zh.md)
-
 ## Problem
 
 `dsh web` serves the Session list only after `ctx.workspaceRegistry` starts, because the Session and Workspace controllers inject it. Registry startup lists every stored Session header through `sessionPersistence.list()` and canonicalizes each header's cwd. A local DSH home with 5,300 Sessions in about 730 project directories exposed two repeated costs. On a fresh JSONL backend, the root encoding check and the first listing each read the root, every project directory, and every Session directory. The registry then awaited `realpath` and `stat` for every header in turn, although Sessions outnumber their directories about seven to one.

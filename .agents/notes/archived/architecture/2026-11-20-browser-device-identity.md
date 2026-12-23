@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-20-browser-device-identity.zh.md)
-
 ## Problem
 
 A browser reconnects with its Cookie after the Host has lost its runtime Peer. Each browser can have the same owner permissions, so the device directory needs an identifier that survives reconnection.

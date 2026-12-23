@@ -1,14 +1,12 @@
 # Development guide
 
-English | [中文](development.zh.md)
-
 The setup tutorial takes a new contributor from prerequisites to a checked checkout. The contributor reference that follows covers repository layout, daily workflow, and CI organization. Design rationale and implementation details belong to the linked Agent Notes and scripts.
 
 ## Setup tutorial
 
 ### Prerequisites
 
-- Node.js 24.22.3 or a newer 24.x release, or Node.js 26.13.1 or newer. CI covers 24.22.3, the latest 24, and 26.
+- Node.js 24.22.3 or a newer 24.x release, or Node.js 26.13.1 or newer. CI uses the latest 24.
 - Node.js TypeScript type stripping enabled. The repository build scripts load `tsdown.config.ts` with tsdown's native config loader and start the [compiler entry](#typescript-project-layout) as a TypeScript file, so they fail when `--no-experimental-strip-types` is in `NODE_OPTIONS` or the Node.js build lacks TypeScript support; `pnpm run build` checks this first and names the cause.
 - Corepack-enabled pnpm. The repo pins `pnpm@11.28.5` in `package.json`; run `corepack enable` if `pnpm --version` does not resolve through Corepack.
 - Git 2.26 or newer; hook setup enables Git's worktree-specific configuration extension.
@@ -72,7 +70,7 @@ Three interchangeable TypeScript compilers compile and type-check these programs
 2. `DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER=1`, the experimental switch, selects `typescript7` on a CI machine (`CI=true`) and `tsrs` on any other. Unset or empty leaves the switch off; any other value fails before any step starts, also when the first variable names a compiler.
 3. Without either, every machine compiles with `typescript6`.
 
-The selection applies to every command that compiles, including `typecheck`, `build`, `dev:web`, the pre-push hook, and package scripts. Two gates always compile with `typescript6`: `verify-node-next-types` and `pnpm run check:windows-wine`. The compiler API that gates, Typert, tests, and editors import is the `typescript` dependency, TypeScript 6, whatever is selected. In CI, the repository variable `DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER` is the experimental switch, so all workflows change compilers together. The [compiler Agent Note](../.agents/notes/implemented/process/2026-11-28-typescript-7-native-compiler.md) records the decision, the mechanism, and the measurements.
+The selection applies to every command that compiles, including `typecheck`, `build`, `dev:web`, the pre-push hook, and package scripts. Two gates always compile with `typescript6`: `verify-node-next-types` and `pnpm run check:windows-wine`. The compiler API that gates, Typert, tests, and editors import is the `typescript` dependency, TypeScript 6, whatever is selected. The CI workflow leaves the switch off and compiles with `typescript6`. The [compiler Agent Note](../.agents/notes/implemented/process/2026-11-28-typescript-7-native-compiler.md) records the decision, the mechanism, and the measurements.
 
 Start a compiler only through the compiler entry, [`scripts/typescript-compiler.ts`](../scripts/typescript-compiler.ts). Command text runs `tsc-compat` with the arguments `tsc` takes: `tsc-compat -b tsconfig.client.json` in a package script, and `pnpm exec tsc-compat -b tsconfig.client.json` in a terminal, workflow, hook, or shell script; a repository script imports the module. The `verify-typescript-compiler` leaf of `pnpm run hygiene` rejects a compiler started any other way, because a bare `tsc` compiles with a different TypeScript major depending on the package whose script runs it.
 
@@ -114,11 +112,11 @@ Choose the command by what the change needs:
 | Iterating on package sources and needing runnable artifacts | `pnpm run build:artifacts`; `dev:web` and `dev:desktop` run it before launching |
 | Type-checking tests, scripts, benchmarks, or website code | `pnpm run build:check` after the latest `build:artifacts`; rerun `build:artifacts` first when package sources changed |
 | Before declaring TypeScript work complete | `pnpm run build:check` after the latest `build:artifacts`, or `pnpm run build` |
-| Complete verification, as the required CI build lanes run it | `pnpm run build` |
+| Complete verification, as the CI build job runs it | `pnpm run build` |
 | Type checks without the Web and Desktop artifacts | `pnpm run typecheck` |
 | Lint or documentation code-block checks | `pnpm run lint` or `pnpm run doc-typecheck`; each prepares `host-contracts` itself |
 
-PR artifact builders run `build:artifacts`; required Linux and Windows normal builds and public `typecheck` also check the repository-wide test and script programs. CI benchmark preparation additionally uses `--noCheck` for its disposable library outputs, relying on those required builds for diagnostics; other artifact builders keep package checking.
+`build` and public `typecheck` also check the repository-wide test and script programs.
 
 Both tsdown passes match `vendor/*`, `vendor/im/*`, `packages/*/*`, and `apps/cli`; the Host pass also matches `apps/desktop-host`. They neither scan build artifacts to discover Client packages nor maintain a Host/Client package filter list. Package-local tsdown configs select entries for the current phase through `DSH_BUILD_FACE`: an ordinary Client plugin produces both its Node loader and browser bundle during the Client phase; split Host/Client packages pass `hostPhase: true` to `clientBundle(...)` to produce their Host entry during the Host phase and only their browser bundle during the Client phase. Tsdown consumes only the JavaScript emitted to `lib/types` by the preceding tsc phase. Tsdown builds the matched workspace members concurrently, so `apps/desktop`, whose main bundle inlines workspace devDependencies from their `lib/` output, bundles in its own step after the Host pass ([Desktop README](../apps/desktop/README.md#bundled-workspace-dependencies)).
 
@@ -153,11 +151,11 @@ DEEPSEEK_BASE_URL=https://... # optional
 
 ### Git integrations
 
-`.i18n.yaml` records use Git's default text merge. A record conflicts only when both branches changed language-specific content in the same heading section; resolve the Markdown, then rerun `pnpm run verify-translation-pairing --write <pair>`. If `pre-merge-commit` rejects an otherwise clean merge, Git leaves the complete result staged without a commit; repair the failure and run `git commit`, or run `git merge --abort`.
+If `pre-merge-commit` rejects an otherwise clean merge, Git leaves the complete result staged without a commit; repair the failure and run `git commit`, or run `git merge --abort`.
 
 lefthook is configured in `lefthook.yml` as a fast local checkpoint:
 
-- `pre-commit` verifies staged pairing records against the staged owner blobs, validates staged files with the project-free `.oxlintrc.staged.json` profile and applies Oxlint fixes with one bounded retry, checks the staged diff for whitespace errors, checks pi-ai provider metadata when its inputs or generated file are staged, and runs the vendor manifest guard.
+- `pre-commit` verifies archived Agent Notes when they are staged, validates staged files with the project-free `.oxlintrc.staged.json` profile and applies Oxlint fixes with one bounded retry, checks the staged diff for whitespace errors, checks pi-ai provider metadata when its inputs or generated file are staged, and runs the vendor manifest guard.
 - `pre-merge-commit` performs the same index-backed pairing check before Git creates an automatic merge commit.
 - `pre-push` runs `pnpm run typecheck`, which generates Typert contracts without bundling before the Client TypeScript check and checks both aggregates.
 
@@ -165,7 +163,7 @@ The vendor manifest guard checks that changes under `vendor/*/src` are staged wi
 
 The pi-ai check regenerates expected metadata in memory. It rejects stale data without rewriting or staging files. After a pi-ai dependency or generator change, follow the package's [provider metadata update steps](../packages/llm/llm-pi-ai/README.md#generated-provider-metadata).
 
-Apart from the scoped pairing and provider metadata checks, the hooks intentionally do not run tests, snapshots, documentation checks, builds, or hygiene. Contributors run the [checks relevant to the changed behavior](../AGENTS.md#run-relevant-checks-locally) once; CI owns exhaustive coverage, built-artifact smokes, and the Node 24.22.3, latest 24, and 26 compatibility matrix. Because a local hook can be skipped or left uninstalled, the static CI lane repeats the whitespace check: `git diff --check` over the pull request's changes since its merge base with the base branch.
+Apart from the archived-note and provider metadata checks, the hooks intentionally do not run tests, snapshots, documentation checks, builds, or hygiene. Contributors run the [checks relevant to the changed behavior](../AGENTS.md#run-relevant-checks-locally) once; CI covers only the jobs listed in [CI gates](#ci-gates). Because a local hook can be skipped or left uninstalled, the static CI lane repeats the whitespace check: `git diff --check` over the pull request's changes since its merge base with the base branch.
 
 Contributors can opt into the comprehensive local gate set with `pnpm run check:all`. The command is independent of the Git hooks and is not an agent instruction.
 
@@ -175,11 +173,9 @@ Outside CI (`CI` other than `true`), default worker counts follow the [local wor
 
 ### CI gates
 
-The keyless [CI workflow](../.github/workflows/ci.yml) groups independent gates into broad lanes and runs a smaller compatibility signal across supported Node versions. Artifact consumers wait for one build within their lane. Coverage partitions reuse file timings scoped to their platform and runner pool to balance work within the configured worker limit. Native Windows lanes run in the separate [CI Windows workflow](../.github/workflows/ci-windows.yml) and Python checks in the separate [CI Python workflow](../.github/workflows/ci-python.yml), each of which can be re-run independently. Required benchmarks run separately on standard GitHub-hosted Linux; the [benchmark runner reference](../benchmarks/AGENTS.md) owns routing and the job timeout. The separate real-API workflow runs `pnpm run test:e2e` with its configured worker bound. See [scripts/run-gates.ts](../scripts/run-gates.ts) and the workflow files for the current gate and job inventory.
+The [CI workflow](../.github/workflows/ci.yml) runs three independent jobs on GitHub-hosted Linux for pull requests and pushes to main: `typecheck`, `lint`, and `duplication`; `doc-sync`; and the complete `build`. It uses the latest Node 24 and needs no secrets.
 
-For pull requests, require `windows checks passed` in branch protection. Both `windows-coverage` shards must succeed, and `windows-coverage-report` must confirm that every file meets its threshold. Neither the shards nor the report need separate branch protection rules. Failures in Windows observational steps do not block the pull request.
-
-The credential-free dsh dependency-layout and dsh/vendor pack rehearsals use the existing Linux self-hosted pool only when `DSH_CI_FAILOVER_LINUX=selfhosted` and the event is a trusted master push or same-repository, non-fork, non-Dependabot pull request. All other cases, including manual dispatch, use `ubuntu-24.94`; manual publication stays hosted. See the [release rehearsal runner reference](../.agents/notes/implemented/process/2026-07-26-ci-failover-runbook.md) for persistent-store isolation and fallback limits.
+Tests, coverage, snapshots, benchmarks, real-API tests, other platforms, packaging, and publication have no workflow, so run the relevant commands locally. The `check:ci:*` scripts run the larger gate groups that [scripts/run-gates.ts](../scripts/run-gates.ts) defines.
 
 ### Daily commands
 
@@ -238,4 +234,4 @@ The [subsystems](subsystems/README.md) pages paste source-equivalent declaration
 { "doc": "docs/subsystems/session.md", "symbol": "SessionEvent", "source": "packages/core/session/src/types.ts" }
 ```
 
-`pnpm run verify-type-equiv` (part of `doc-sync`) then extracts that symbol's declaration and attached JSDoc from source via the TypeScript parser and asserts the block matches both. For a class whose implementation bodies do not belong in the catalog, use ` ```ts public-api ` and set `"projection": "public-api"`; the checked projection retains the public fields, constructor, accessors, methods, and original class/member JSDoc while omitting bodies and private or protected members. Comparison ignores whitespace and non-JSDoc comments but requires every original JSDoc comment, including member documentation, so readers see the source contract beside the exact type definition. The gate enforces a 1:1 correspondence by document, symbol, and projection between primary blocks and manifest entries; a paired `.zh.md` block reuses its unsuffixed sibling's entry only when the whole tracked fence sequence is byte-identical and ordered identically. `doc-typecheck` applies the same derivative rule to compilable fences, while skipping both source-equivalence fence kinds from compilation and its opt-out ratio. Upgrade guides in version directories older than the root package version are frozen; their examples are excluded from current-API compilation. When you change a documented declaration or its JSDoc, the gate fails until you update the paste; when you add or remove a primary block, update the manifest in the same change.
+`pnpm run verify-type-equiv` (part of `doc-sync`) then extracts that symbol's declaration and attached JSDoc from source via the TypeScript parser and asserts the block matches both. For a class whose implementation bodies do not belong in the catalog, use ` ```ts public-api ` and set `"projection": "public-api"`; the checked projection retains the public fields, constructor, accessors, methods, and original class/member JSDoc while omitting bodies and private or protected members. Comparison ignores whitespace and non-JSDoc comments but requires every original JSDoc comment, including member documentation, so readers see the source contract beside the exact type definition. The gate enforces a 1:1 correspondence by document, symbol, and projection between blocks and manifest entries. `doc-typecheck` compiles the other fences, skipping both source-equivalence fence kinds from compilation and its opt-out ratio. Upgrade guides in version directories older than the root package version are frozen; their examples are excluded from current-API compilation. When you change a documented declaration or its JSDoc, the gate fails until you update the paste; when you add or remove a block, update the manifest in the same change.

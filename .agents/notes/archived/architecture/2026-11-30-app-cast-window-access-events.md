@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-30-app-cast-window-access-events.zh.md)
-
 ## Problem
 
 [Application casting](../../../../packages/computer-use/app-cast/README.md) shows Desktop users the windows that their Session's Agent operates through CUA. It needs to know which window an operation addressed and while that operation runs, to stop previews after inactivity and when the Agent is disposed, and to avoid showing an unrelated window after a window identifier is reused. CUA enforces [application consent](2026-09-26-cua-application-consent.md) on every observation and input that the model requests. The open question is whether a preview is such an observation, so that CUA must authorize each capture and withdraw it on revocation, or only a presentation of what consented operations already reach.

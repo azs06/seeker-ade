@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-24-inbox-returns-claims-for-an-unopened-step.zh.md)
-
 ## Problem
 
 AgentLoop claims inbox input before prompt assembly and `agent/pre-step`. If either fails, the user stops the Agent, or the process exits before `step/start`, the batch has already left the inbox and no `user/message` records it. #5655 reports the user case: Stop during the compaction a second prompt triggered loses that prompt. #8700 and #8721 report the producer cases: subagent results, scheduled reminders, ACP prompts, and goal rounds disappear the same way. Every inbox producer shares one recovery owner, the inbox itself, because headless, ACP, SDK, and guest producers keep no copy of what they queued.

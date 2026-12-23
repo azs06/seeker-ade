@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-08-27-todo-update-reminder.zh.md)
-
 ## Problem
 
 The `todo_write` description tells a model to update task status as work changes, but that instruction is present only as tool guidance. A model can keep using other tools and produce many assistant messages without reconciling an unfinished list. The durable list then diverges from actual progress, reducing both its planning value for the model and its progress value for readers.

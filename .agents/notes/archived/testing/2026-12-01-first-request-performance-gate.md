@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-01-first-request-performance-gate.zh.md)
-
 ## Problem
 
 The first skill catalog lookup after DSH starts, which usually belongs to the first new conversation, composed the `official-plugins` entry of [plugin recommendations](../../../../packages/extensions/plugin-recommendations/README.md) from a full [Plugin Manager](../../../../packages/boot/plugin-manager/README.md) listing. A full listing synchronously reads every listed bundle's manifest and patches, and the locale files and icons of the bundle and of each of its rows; in a source installation it also reads every workspace package manifest, twice, to offer the on-demand bundles. A CPU profile of the first Web conversation in a source checkout with an empty home attributed 5.2 s of a 6.5 s listing to row display metadata and 0.8 s to the source-installation lookup. The listing blocks the Host event loop, so the first prompt reached the model seconds after later ones did. No benchmark measured the first conversation apart from later ones.

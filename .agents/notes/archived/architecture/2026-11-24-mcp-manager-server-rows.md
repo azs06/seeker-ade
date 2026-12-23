@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-24-mcp-manager-server-rows.zh.md)
-
 ## Problem
 
 Every MCP server that a deployment declared lived in one field: the `servers` dictionary in the config of the `mcp-manager` row. The entries of that dictionary are independent of one another, while the Loader composes, switches, and validates rows, so a composition layer could not handle one server alone:

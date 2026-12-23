@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-20-fold-run-results-as-session-events-commit.zh.md)
-
 ## Problem
 
 Two run outcomes are derived from the events of one run interval. The local subagent backend selects `SubagentResult.output` and derives `stopReason` from the events of one activation. The headless runner selects its final text and the last `turn/end` reason, which become stdout and the exit code, from the events of one invocation.

@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-09-sdk-preset-profile.zh.md)
-
 ## Problem
 
 An SDK embedder that wants its Agents to behave like the Web app's had no shipped composition to select. The `sdk` profile composes one Agent on the Host plane; it tracks the `standard` preset through a comparison with recorded exceptions, and nothing ships for `ptc`, `chat`, `minimal` or `cordis`. Embedders rebuilt those presets with launch patches, and the rebuilt compositions drifted from the declarations: a PTC patch that only swaps the root tool registry keeps the workflow tools and `cordis_inspect` that the `ptc` preset leaves out. The SDK server also mounted no preset, so a profile could not reuse the declarations even when it carried them.

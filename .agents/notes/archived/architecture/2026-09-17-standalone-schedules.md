@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-09-17-standalone-schedules.zh.md)
-
 ## Problem
 
 Host tasks need global management and explicit delivery targets while remaining recognizable in their Workspace.

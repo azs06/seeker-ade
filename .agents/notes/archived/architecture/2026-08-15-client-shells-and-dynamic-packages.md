@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-08-15-client-shells-and-dynamic-packages.zh.md)
-
 > The [client plugin loading model](2026-07-23-client-plugin-loading-model.md) owns module arrival, Cordis lifecycle, and HMR. This note owns package placement, build faces, shared module requests, and npm dependency declarations; those decisions supersede the older package taxonomy and import-edge rules in the loading note. The [React runtime row note](2026-11-28-react-runtime-as-a-client-row.md) supersedes two decisions of this note: the `ui-react` row, not the shell, supplies React, React DOM, and TanStack Virtual, and a module request has a third supplier, an id that the entry registration of an `immediately` row provides.
 
 ## Problem

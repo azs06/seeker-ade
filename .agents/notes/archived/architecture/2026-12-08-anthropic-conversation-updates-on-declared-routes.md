@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-08-anthropic-conversation-updates-on-declared-routes.zh.md)
-
 ## Problem
 
 A pi-ai route sends [tool changes in history](2026-09-20-dynamic-tool-updates.md) only when its model carries `supportsMidConvoSystemMessages` and `supportsMidConvoToolChanges`. pi-ai's installed catalog sets both for the Claude models of its named providers. A hand-declared `anthropic-messages` route has no catalog entry, and a model released after the installed catalog has none on any route: pi-ai 1.3.0, which dsh 0.2.2-rc.5 ships, does not list `claude-fable-5-2`. A model without the fields sends the current tools in `tools` on every request.

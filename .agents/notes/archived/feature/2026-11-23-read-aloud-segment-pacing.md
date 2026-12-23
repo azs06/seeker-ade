@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-23-read-aloud-segment-pacing.zh.md)
-
 ## Problem
 
 Users asked for assistant replies to be read aloud. DeepSeek publishes speech synthesis as `POST /v1/tools/tts` and as a WebSocket on the same path. The API bills every character it is given, where a Chinese character counts two, and synthesizes many times faster than a voice reads. A reading that submits a whole reply and is stopped after a few sentences therefore pays for the entire reply.

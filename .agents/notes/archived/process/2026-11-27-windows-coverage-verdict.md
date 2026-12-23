@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-27-windows-coverage-verdict.zh.md)
-
 ## Problem
 
 Passing the Windows build and native process tests does not establish that each supported file meets its coverage threshold on Windows. A successful required check must not allow a pull request to merge while coverage is pending or after it fails.

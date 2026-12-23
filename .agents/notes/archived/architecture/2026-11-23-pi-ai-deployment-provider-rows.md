@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-23-pi-ai-deployment-provider-rows.zh.md)
-
 ## Problem
 
 Every pi-ai provider route lives in one field: the `providers` dict of the `llm-pi-ai` row's config. A patch that sets a row's `config` replaces the whole config of the layers before it. The Models page stores a person's providers as an override of that row in the profile patch, and a deployment that supplies providers to every profile of a machine writes its home patch, which applies after the profile patch. The two therefore write the same field in two layers, with two results:

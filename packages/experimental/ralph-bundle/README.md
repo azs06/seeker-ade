@@ -5,8 +5,6 @@ kind: "package-bundle"
 
 # @deepseek-ai/dsh-experimental-ralph-bundle
 
-English | [中文](README.zh.md)
-
 ## Summary
 
 Register the experimental Ralph tool globally to repeat work with fresh child agents at the user’s request. It ships switched off in Web and Desktop and is hidden from the default plugin lists.

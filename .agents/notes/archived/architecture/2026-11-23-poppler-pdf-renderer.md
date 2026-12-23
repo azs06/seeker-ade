@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-23-poppler-pdf-renderer.zh.md)
-
 ## Problem
 
 `document_render` rasterized every input, including PDF, in the Office kit's LibreOffice converter. That converter is a resident process of roughly 600 to 900 MiB per instance. Rendering a scanned PDF of more than 280 pages in a Linux x64 container limited to 2 GiB ran out of memory. PDF rasterization does not need an Office engine, and Hosts often have Poppler's `pdftoppm` and `pdfinfo` installed.

@@ -1,14 +1,4 @@
 {
-  ".github/issue-management/policy.test.mjs": {
-    "f779ef0ca7d42717705a2c8c77877bea3c4b0664bf6597d2d250b58c0b2d2395": 1
-  },
-  ".github/review-ownership/check-approval.test.mjs": {
-    "2305804952a13cff9d19f106bb5945502fe354f41c090e9167bbbdd8f7767c88": 1
-  },
-  ".github/review-ownership/publish-approval.mjs": {
-    "050a7343115f2fc761d9dea965a1464258ed3ded5aeb560426f52da68f8d3ca2": 1,
-    "e11c3095581b5515e68283fca9fbfee46b7100787c59ee844011520262d7480a": 1
-  },
   "apps/cli/tests/github-webhook-real.e2e.ts": {
     "3a3a0deaef172f512ed1315840bdc0126c326c2a13aa87b869aa2e3da7801e66": 1
   },
@@ -3152,24 +3142,11 @@
   "scripts/session-snapshot-corpus-policy.ts": {
     "3b77373d9888ea0c781352caaf658ffaf9d063678eef3d5c77d99f7df1931af1": 1
   },
-  "scripts/snapshot-diff-page.ts": {
-    "19ffacc2c1d279712da4ec3cb82c71d2f66d8f6f4af483e8effa729ffa44e9d0": 1,
-    "76b1ae71385a799fec32596431c5f00a9c0f319bfbe89268502c02d0f6419384": 1
-  },
   "scripts/source-parse-uses.ts": {
     "f65de804847225f560b8bbf9308f4d81738a796538c7ca9af9934fcacdf88fac": 1
   },
   "scripts/test-official-listing-guard.ts": {
     "cbf56365de322657750836d04644c035d23a623dc0c842898ca5e7372a7e1b40": 1
-  },
-  "scripts/translation-brief.ts": {
-    "ad1f0cb9932de4bb142c90535376f3ffd15ddf54302fe91ec1b28df4ec00df8b": 1
-  },
-  "scripts/translation-links.ts": {
-    "8ee4a38f119d3d0c810f2432db1d18e423ddc9c0bbd0b451c2efef34c8b51caf": 1
-  },
-  "scripts/translation-pairing-record.ts": {
-    "dbedf79bdd7ce9417d46cca73b0d4f0ea9f09f57acf7953d856ca9a75e41b5aa": 1
   },
   "scripts/verify-client-ui-i18n.ts": {
     "994175ace9f75074529fa05fd14831a43f84d129b38ccdbbb80f6189a2992293": 1
@@ -3203,11 +3180,6 @@
   },
   "scripts/verify-runtime-closure.spec.ts": {
     "b673e1cff3cd08cf67b15151dd19ee51773454bd07dfb18e3c7d6838eac91b57": 1
-  },
-  "scripts/verify-translation-pairing.ts": {
-    "7e2311c6a7ff29b080339e4a4843c8596b7a2dfe49ecd384abe88e6af1a45781": 1,
-    "92cb12ab458eadb935a1893a8e59525454ccb31fcc3f8cf0be7275eb410a637b": 1,
-    "ebf7ffa669fec458269cc9349fad53aa7498f7ff689296568e5faf8fcf77977b": 1
   },
   "scripts/verify-type-equiv.ts": {
     "42ad95f9596502a5cb1bc1b41d9b74f52a744f0d879bdac9ee658ac324d03c22": 1

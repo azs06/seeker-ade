@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-26-environment-runner-selects-handle.zh.md)
-
 ## Problem
 
 The [original environment note](2026-11-04-environment.md) bound one environment handle to each definition. Tools that choose the environment per call, such as `read(filename, host)` or a Session-selected host, then had to keep one runner per handle and look it up before every call. The handle took no part in what a definition sends or caches: the definition hash covers only `[source, methods]`, and the registry keys registrations and connections by the handle each call resolves.

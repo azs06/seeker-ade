@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-04-connectors-custom-mcp-servers.zh.md)
-
 ## Problem
 
 People add MCP servers by editing the profile's composition, and the Plugins page shows none of the servers declared there. Each server is one [server row](../architecture/2026-11-24-mcp-manager-server-rows.md) of the [MCP manager](../../../../packages/mcp/mcp-manager/README.md), which resolves secrets through credential references, probes a server, and authorizes OAuth servers; what is missing is a page that adds, edits, switches, and removes those rows and shows an OAuth server's account. A local stdio server runs a command on the Host with the person's permissions, so letting a browser define one needs an explicit decision.

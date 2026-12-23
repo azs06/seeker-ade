@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-26-conversation-inherited-history-fold.zh.md)
-
 ## Problem
 
 A side conversation forked by `/side` carries the whole history of its source. Its tab should show only the child's own content; the left Sidebar lists no side conversations, so the tab is the child's only view. Three places could hide the rows before the inherited `session/end-seed` marker: the Host history page, the Chat View, or the Conversation assembly between them.

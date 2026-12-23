@@ -5,8 +5,6 @@ kind: "package-bundle"
 
 # @deepseek-ai/dsh-client-ui-exec-host
 
-English | [中文](README.zh.md)
-
 ## Summary
 
 Enable **Host** to add an option to the New Session row that runs the Session's tool calls on a registered execution host, in a directory chosen there. It registers each concrete `Host` alias in the user's SSH configuration, so `Host dev` is enough to run tools on `dev`. Opening a host shows the connection stage, a progress bar and a diagnostic log before the directory browser. The rest of the window keeps showing the local project: the file tree, terminals, and diffs do not move. Shipped profiles leave the bundle disabled.

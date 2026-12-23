@@ -5,8 +5,6 @@ kind: "package-reference"
 
 # @deepseek-ai/dsh-tool-exec-host
 
-English | [中文](README.zh.md)
-
 ## Summary
 
 Run tools that support execution hosts, such as `read`, `write`, and `edit`, on another machine registered in the [execution-host registry](../exec-host/README.md). In the default `switch` style, the selected host and directory apply to later calls and survive resume and fork. By default a Host plugin selects the host through `ctx.toolExecHosts`; setting `allowHostSwitch` lets the model list and switch hosts. The `parameter` style adds an optional host argument to these tools instead; the `prefix` style adds per-host copies, such as `build_read`. Other tools fail on another host, except tools that touch no machine. This experimental package requires explicit composition.

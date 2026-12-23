@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-24-connector-recommendations.zh.md)
-
 ## Problem
 
 The official connectors to Feishu, WeCom, DingTalk, Tencent Meeting, Notion, Tencent Docs, and Linear are separately installed packages. Before installation the Plugins page's own lists show nothing about them, and the recommendation card could offer only the optional bundles the installation ships. When a user's task needed one of these apps, or the user asked whether DSH can reach one, the conversation offered no way to the connector: the model could not name it, and the card could not install it.

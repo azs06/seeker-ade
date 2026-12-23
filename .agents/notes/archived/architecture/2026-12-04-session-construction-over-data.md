@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-04-session-construction-over-data.zh.md)
-
 ## Problem
 
 Session construction mixed header and seed validation, storage ownership, fork derivation, and Store publication behind several overlapping entry points. `Session.create` and `Session.fromRestore` built detached instances directly from borrowed or adopted arrays; the Store's construction and fork methods repeated parts of that work and minted ids implicitly. The data service already created, opened, and forked the same material, so callers had two construction models with different validation, ownership, and lifecycle rules. Tests could bypass the provider, and a Store-ready Session could not be built from data without a second construction path.

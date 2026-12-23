@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-27-session-island.zh.md)
-
 ## Problem
 
 The Session panel's header toggle could say only that something ran: each contributing section drew a 6×6 px dot through the `conversation.session.panel.indicator` slot, and a reader had to open the panel to learn which section was busy or how much work it held. The panel cannot answer it either — while hidden it renders no section, and it decides a section's visibility from the DOM rather than from data. Widening the dots goes nowhere: the slot's contributions are independent markup inside a fixed 6×6 box, so saying how much each section runs, ordering the answer by the reader's section order, and fitting it into a narrow header had no owner. Reading each section's data in the toggle instead would move other packages' counting rules into the panel and make every new section a change inside the panel package.

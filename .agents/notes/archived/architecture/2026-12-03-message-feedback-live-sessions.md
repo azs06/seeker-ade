@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-03-message-feedback-live-sessions.zh.md)
-
 ## Problem
 
 The [canonical feedback log decision](2026-09-05-canonical-feedback-log.md) made the Session log the sole authority for message feedback. Its original write path also let the feedback service mutate a stored Session directly: a cold write held a persistence handle, assigned sequence numbers and timestamps, appended, flushed, and broadcast `feedback/committed` so the [OTel decision](2026-09-05-nonofficial-feedback-otel.md) could rebuild a detached Session from the borrowed log prefix. Cold `list` opened the log and folded it again with a private scan.

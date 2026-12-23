@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-19-composable-tool-registries.zh.md)
-
 ## Problem
 
 `ctx.tools` held scoped tool definitions, and a separate `ToolExecutor` selected by `setExecutor()` decided how the model reached them: the native executor declared each visible definition, and the PTC executor declared `run_code` plus a generated SDK. A second program entry could not reuse that composition. CUA built `cua_run_code` with `createRunCodeTool()`, a factory that copied a fixed definition list into private bindings, so the PTC executor and the CUA program tool each owned a different binding source. Program styles that differ in entry names, helpers, or output, such as Pi and Codex code mode, would each need another factory or executor.

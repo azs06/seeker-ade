@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-04-deepseek-cloud-speech-recognition.zh.md)
-
 ## Problem
 
 Experimental voice input recognized speech only on the Host, so first use required downloading and preparing local models. Users with a DeepSeek credential should dictate without that setup, while users without one keep the local option. DeepSeek publishes speech recognition as `POST /v1/tools/asr`, which accepts the account sign-in and the API key like the other DeepSeek APIs, and [`ctx.deepseekAuth`](../architecture/2026-11-10-deepseek-request-authentication.md) owns how DeepSeek consumers authenticate. The [voice input decision](../architecture/2026-09-16-experimental-voice-input.md) forbids any fallback that uploads speech after a local failure.

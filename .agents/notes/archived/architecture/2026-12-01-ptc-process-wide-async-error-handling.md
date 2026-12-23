@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-01-ptc-process-wide-async-error-handling.zh.md)
-
 ## Problem
 
 Node.js terminates the process on unhandled `unhandledRejection` and `uncaughtException` events. In a retained PTC child process, an unawaited rejected Promise or an uncaught timer callback exception in `vm-script` mode (or on a detached Promise in REPL modes) kills the child process and discards all retained variables, even though the child process exists solely to isolate model code. Per-evaluator Node domains in [retained PTC scoped REPL](2026-11-09-retained-ptc-scoped-repl.md) only cover synchronous-originated callbacks inside an active REPL domain and do not catch `unhandledRejection` or `vm-script` timer callbacks.

@@ -5,7 +5,7 @@ function fixture() {
   const run = { id: 42, run_attempt: 2, head_sha: 'a'.repeat(40), path: '.github/workflows/macos-package.yml',
     conclusion: 'success', event: 'workflow_dispatch', repository: { full_name: 'owner/repo' } }
   const source = { repository: 'owner/repo', runId: '42', attempt: '2', commit: run.head_sha, runnerName: 'mini',
-    workflowCommit: run.head_sha, sourceRef: 'master', channel: 'nightly',
+    workflowCommit: run.head_sha, sourceRef: 'main', channel: 'nightly',
     target: 'mac-arm64', preset: 'test', publishRequested: true, qualification: 'notarized' }
   const jobs = [{ name: 'package', runner_name: 'mini', conclusion: 'success', labels: ['self-hosted', 'dsh-mini'] }]
   const routes = { mini: { label: 'dsh-mini', target: 'mac-arm64' } }
@@ -19,12 +19,12 @@ it('routes the exact successful attempt to its registered machine', () => {
 })
 
 it.each(['test', 'production'])('explains how to rebuild debugging packages for %s', (preset) => {
-  for (const [qualification, remedy] of [['unsigned', 'signing=signed'], ['unnotarized', '取消勾选“跳过公证”']]) {
+  for (const [qualification, remedy] of [['unsigned', 'signing=signed'], ['unnotarized', 'skip notarization off']]) {
     const f = fixture()
     f.source.preset = preset
     f.source.qualification = qualification!
     expect(() => resolveDesktopPublishRoute('owner/repo', f.run, { source: f.source }, f.jobs, f.routes)).toThrow(remedy)
-    expect(() => resolveDesktopPublishRoute('owner/repo', f.run, { source: f.source }, f.jobs, f.routes)).toThrow('重跑当前发布任务无效')
+    expect(() => resolveDesktopPublishRoute('owner/repo', f.run, { source: f.source }, f.jobs, f.routes)).toThrow('rerunning this publication job has no effect')
   }
 })
 

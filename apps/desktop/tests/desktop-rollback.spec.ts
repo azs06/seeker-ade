@@ -115,9 +115,9 @@ it('reconstructs a nightly rollback plan from a stable-marked retained package',
       DSH_PACKAGING_CONFIG_DIR: configRoot, DSH_PACKAGING_PRESET: 'production',
       DESKTOP_PUBLISH_RUNNERS: JSON.stringify({ 'fixture-runner': { label: 'dsh-fixture', target: ['win-x64'] } }),
       DSH_DESKTOP_TARGET_PLATFORM: 'win32', DSH_DESKTOP_TARGET_ARCH: 'x64',
-      PACKAGE_SOURCE_REF: 'master', PACKAGE_SOURCE_SHA: commit, PACKAGE_VERSION: '1.0.0', PACKAGE_SIGNING: 'signed',
+      PACKAGE_SOURCE_REF: 'main', PACKAGE_SOURCE_SHA: commit, PACKAGE_VERSION: '1.0.0', PACKAGE_SIGNING: 'signed',
       GITHUB_RUN_ID: '15', GITHUB_RUN_ATTEMPT: '1', GITHUB_REPOSITORY: 'owner/repo', GITHUB_SHA: commit, RUNNER_NAME: 'fixture-runner',
-      DESKTOP_PUBLISH_ROUTE: JSON.stringify({ sourceRef: 'master', channel: 'nightly', runId: '15', attempt: '1', commit, runnerName: 'fixture-runner', target: 'win-x64', preset: 'production' }),
+      DESKTOP_PUBLISH_ROUTE: JSON.stringify({ sourceRef: 'main', channel: 'nightly', runId: '15', attempt: '1', commit, runnerName: 'fixture-runner', target: 'win-x64', preset: 'production' }),
     }
     await retainDesktopCi(env, app)
     await rm(app, { recursive: true })

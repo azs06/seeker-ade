@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-27-client-packages-as-immediately-dynamic-plugins.zh.md)
-
 > The [Client shell layering note](2026-08-15-client-shells-and-dynamic-packages.md) owns build forms, shared module requests, and dependency declarations for every Client package. This note owns why `ui-slots`, `ui-primitives`, and `ui-dockkit` are `immediately` dynamic plugin packages while `client-store` stays statically linked, the compatibility adjustments to their package root, which specifier names them, and the compatibility commitments to code outside the repository.
 
 ## Problem

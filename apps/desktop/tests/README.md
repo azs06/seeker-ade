@@ -1,7 +1,5 @@
 # Desktop local verification
 
-English | [中文](README.zh.md)
-
 ## Summary
 
 Local download and mandatory-dialog evidence is separate from production backend integration, visual acceptance, and installed-application upgrades. Run the command in the [Desktop README](../README.md) to produce a fresh isolated report.
@@ -68,7 +66,7 @@ With Host, client, and Desktop artifacts built, run `node --import tsx apps/desk
 
 Use this walkthrough when a change can affect update selection, downloading, installation, restart, or retained data. The operator chooses scenarios for the affected platforms and change; this is not a required full matrix for every commit or release. An agent may obtain packages, prepare temporary scripts and a local server, and collect evidence for the run. Those helpers need not become repository tools. The operator owns the final acceptance result.
 
-To compare Windows upgrades before the Computer Use helper starts and during a CUA operation, follow the [installed A → B test spec (Chinese)](windows-update-cua-helper.md).
+To compare Windows upgrades before the Computer Use helper starts and during a CUA operation, follow the [installed A → B test spec](windows-update-cua-helper.md).
 
 ### Prepare the run
 

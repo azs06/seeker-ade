@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-26-sqlite-cold-sessions.zh.md)
-
 ## Problem
 
 The [event-row layout](2026-11-25-sqlite-event-rows-and-derived-tables.md) supports indexed point reads and SQL queries. Compressing each event separately uses more disk space than compressing a complete Session, including for histories that rarely reopen.

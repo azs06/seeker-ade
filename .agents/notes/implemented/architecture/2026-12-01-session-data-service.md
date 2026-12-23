@@ -2,8 +2,6 @@
 
 Status: implemented
 
-English | [中文](2026-12-01-session-data-service.zh.md)
-
 ## Problem
 
 The [Session Store split](../../../../packages/core/session/README.md) left `@deepseek-ai/dsh-session` as definitions only and moved `Session` and `SessionStore` into `@deepseek-ai/dsh-session-store`, which provides `ctx.sessions`. The class still held three responsibilities at once: it owned one Session's durable log and write handle, it folded the message surface, and it kept hand-written incremental caches for request state (`headerFold` and `contextFold`).
@@ -58,9 +56,9 @@ The data package augments `@deepseek-ai/dsh-session` with `Session.readonlyView(
 
 ## Alternatives considered
 
-**Keep the two private folds.** This is master's shape and preserves request-state behaviour exactly, but no value would describe a state, and the follow-up would have to rewrite the folds from scratch. Rejected in favour of definitions evaluated on the data object.
+**Keep the two private folds.** This is main's shape and preserves request-state behaviour exactly, but no value would describe a state, and the follow-up would have to rewrite the folds from scratch. Rejected in favour of definitions evaluated on the data object.
 
-**Put the request-state definitions in `dsh-session-data`.** The data package would then be the registrant as well as the consumer, and it would have to depend on `dsh-llm` for `callConfigEquals`. Who uses a state registers it; the Session interface is what promises `requestHeader()` and `requestContext()`, and the Session Store is where master already keeps their pure functions. Rejected.
+**Put the request-state definitions in `dsh-session-data`.** The data package would then be the registrant as well as the consumer, and it would have to depend on `dsh-llm` for `callConfigEquals`. Who uses a state registers it; the Session interface is what promises `requestHeader()` and `requestContext()`, and the Session Store is where main already keeps their pure functions. Rejected.
 
 **Expose fold primitives such as `foldThrough` on the data interface.** These describe an implementation technique rather than a capability, and their only future caller is the projection registry. Rejected; a definition-driven read (`evaluateState` then, `getState` over a registered definition now) is the single entry.
 
