@@ -80,6 +80,21 @@ Sessions created before you added the overlay keep their mode and continue to wo
 
 The experimental **Voice input** and **Read aloud** plugins need a DeepSeek account, so they do not work with this overlay. To bring a row back, delete its `disabled: true` entry from the overlay and restart the Web UI.
 
+<a id="share-with-other-devices"></a>
+## Share with other devices
+
+By default only the machine running Seeker ADE can open it. Two flags, accepted by both `npx seeker-ade` and `pnpm seeker`, let your other devices in:
+
+```sh
+npx seeker-ade --lan        # devices on your local network, over plain HTTP
+npx seeker-ade --tailscale  # devices on your tailnet, over HTTPS
+```
+
+- **`--lan`** serves on this machine's private IPv4 address. If the machine has several, for example a Docker bridge beside Wi-Fi, the command lists them so you can pass one with `--host`. Traffic is not encrypted, so use it only on a network you trust.
+- **`--tailscale`** needs the Tailscale CLI, 1.52 or later, with MagicDNS and HTTPS certificates enabled for the tailnet. It runs `tailscale serve` until Seeker ADE stops and never uses Funnel, so the address is not public.
+
+The Web UI listens on one address, so the flags cannot be combined, and with `--lan` it no longer answers at `127.0.0.1`. Open the URL printed at startup on the other device, or open the address without its token and approve the device in **Settings**, then **Remote connection**. A signed-in device can run agents and commands on this machine, so share the printed URL only with people you trust that far.
+
 <a id="add-the-deepseek-agent"></a>
 ## Add the DeepSeek agent
 

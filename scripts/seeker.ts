@@ -9,6 +9,8 @@
  *   `--patch <path>` argument is moved ahead of the others, because `dsh`
  *   reads its own flags only up to the first one it does not know, so those
  *   overlays apply after the ADE overlay wherever they appear.
+ *   `--lan` and `--tailscale` share the UI with other devices
+ *   (`scripts/seeker-npm/share.mjs`).
  * - `pnpm seeker build` runs `build:artifacts` with the browser tab title
  *   `Seeker ADE`.
  *
@@ -20,6 +22,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execa } from 'execa'
+import { resolveShare, serveOnTailnet, ShareError } from './seeker-npm/share.mjs'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -67,18 +70,32 @@ function splitPatches(argv: readonly string[]): { patches: string[]; rest: strin
 
 const args = process.argv.slice(2)
 const { patches, rest } = splitPatches(args)
-const childArgs = args[0] === 'build'
+const building = args[0] === 'build'
+let share: ReturnType<typeof resolveShare> = { args: rest }
+let stopSharing = (): void => {}
+if (!building) {
+  try {
+    share = resolveShare(rest)
+    if (share.tailscalePort !== undefined) stopSharing = await serveOnTailnet(share.tailscalePort)
+  } catch (error) {
+    if (!(error instanceof ShareError)) throw error
+    console.error(`error: ${error.message}`)
+    process.exit(1)
+  }
+}
+const childArgs = building
   ? ['--import', 'tsx/esm', join(repoRoot, 'scripts', 'build.ts'), '--scope', 'artifacts', ...args.slice(1)]
   : [
     '--heapsnapshot-near-heap-limit=1', '--report-on-fatalerror', '--import', 'tsx/esm',
     join(repoRoot, 'apps', 'cli', 'src', 'bin.ts'), 'web',
     '--patch', join(repoRoot, 'apps', 'cli', 'config', 'examples', 'ade.overlay.yml'),
     ...patches,
-    ...rest,
+    ...share.args,
   ]
 
 const child = execa(process.execPath, childArgs, { cwd: repoRoot, env, stdio: 'inherit', reject: false })
 // Ctrl+C reaches the child through the terminal's process group; SIGTERM is addressed to this process alone.
 process.once('SIGTERM', () => child.kill('SIGTERM'))
 const result = await child
+stopSharing()
 process.exitCode = result.exitCode ?? 1

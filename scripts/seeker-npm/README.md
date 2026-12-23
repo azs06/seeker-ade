@@ -14,6 +14,8 @@ The Web UI starts at `http://127.0.0.1:3080` and opens in the default browser. A
 
 Seeker ADE keeps its Sessions, sign-ins, and profiles in `~/.seeker` and creates its first Workspace in `Documents/seeker-ade/default-workspace`, so it runs beside a DeepSeek Harness installation without sharing either. Set `DSH_HOME` to use another home folder.
 
+To open the UI from your other devices, add `--lan` (local network, plain HTTP) or `--tailscale` (your tailnet, HTTPS). A signed-in device can run commands on this machine; the [guide](https://github.com/azs06/seeker-ade/blob/master/docs/user/guide/ade.md#share-with-other-devices) lists the requirements.
+
 To also use DeepSeek models through DeepSeek Harness's own agent, run `npx seeker-ade --deepseek` and enter a DeepSeek API key under **Settings** > **Models**. The [guide](https://github.com/azs06/seeker-ade/blob/master/docs/user/guide/ade.md) describes both modes and what each turns off.
 
 ## What is inside

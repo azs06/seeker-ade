@@ -153,6 +153,7 @@ ade = rewrite(ade, '- id: workspace-controller\n  config:\n    documentsSubdirec
 writeFileSync(join(staging, 'ade.overlay.yml'), ade)
 cpSync(join(examples, 'ade-deepseek.overlay.yml'), join(staging, 'ade-deepseek.overlay.yml'))
 cpSync(join(repoRoot, 'scripts/seeker-npm/bin.mjs'), join(staging, 'bin.mjs'))
+cpSync(join(repoRoot, 'scripts/seeker-npm/share.mjs'), join(staging, 'share.mjs'))
 cpSync(join(repoRoot, 'scripts/seeker-npm/README.md'), join(staging, 'README.md'))
 cpSync(join(repoRoot, 'LICENSE'), join(staging, 'LICENSE'))
 
@@ -166,7 +167,7 @@ writeFileSync(join(staging, 'package.json'), JSON.stringify({
   type: 'module',
   bin: { 'seeker-ade': 'bin.mjs' },
   engines: manifest(join(repoRoot, 'apps/cli')).engines,
-  files: ['bin.mjs', 'ade.overlay.yml', 'ade-deepseek.overlay.yml', 'README.md', 'LICENSE'],
+  files: ['bin.mjs', 'share.mjs', 'ade.overlay.yml', 'ade-deepseek.overlay.yml', 'README.md', 'LICENSE'],
   dependencies: sorted,
   bundleDependencies: bundled.sort(),
 }, undefined, 2) + '\n')

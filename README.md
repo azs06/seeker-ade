@@ -32,7 +32,7 @@ Install Node.js 24.22.3 or later, then run:
 npx seeker-ade
 ```
 
-The [`seeker-ade`](https://www.npmjs.com/package/seeker-ade) package starts the released DeepSeek Harness 0.3.0-rc.3 with this fork's ACP adapter, brand, and overlays, at `http://127.0.0.1:3080`, and opens it in the default browser. Arguments go to `dsh web`, so `npx seeker-ade --no-open --port 3091` runs the server on another port without opening a browser, and `npx seeker-ade --deepseek` adds the DeepSeek overlay described below. Data stays in `~/.seeker`, as when running from source. An installed Web app keeps DeepSeek Harness's name and icons.
+The [`seeker-ade`](https://www.npmjs.com/package/seeker-ade) package starts the released DeepSeek Harness 0.3.0-rc.3 with this fork's ACP adapter, brand, and overlays, at `http://127.0.0.1:3080`, and opens it in the default browser. Arguments go to `dsh web`, so `npx seeker-ade --no-open --port 3091` runs the server on another port without opening a browser, and `npx seeker-ade --deepseek` adds the DeepSeek overlay described below. `--lan` and `--tailscale` [share the UI with your other devices](docs/user/guide/ade.md#share-with-other-devices). Data stays in `~/.seeker`, as when running from source. An installed Web app keeps DeepSeek Harness's name and icons.
 
 ### Run from source
 
