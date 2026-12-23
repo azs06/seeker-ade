@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-01-connectors-tab.zh.md)
-
 ## Problem
 
 The official connector bundles, such as Feishu, WeCom, Notion, Tencent Docs, and Linear, are separately installed packages. Before installation the Plugins page shows nothing about a connector. Users need one place that offers every official connector, installs a missing one, and leads to the connector's own page, where its account section lives.

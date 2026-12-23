@@ -34,7 +34,7 @@ async function retainedFixture(target: 'win-x64' | 'mac-x64' | 'mac-arm64', qual
   await Promise.all(names.map(name => writeFile(join(artifacts, name), `fixture ${name}`)))
   const env = {
     DSH_DESKTOP_RELEASES_DIR: '', DSH_PACKAGING_CONFIG_DIR: config, DSH_PACKAGING_PRESET: 'test', DSH_DESKTOP_TARGET_PLATFORM: target === 'win-x64' ? 'win32' : 'darwin',
-    DSH_DESKTOP_TARGET_ARCH: target === 'mac-arm64' ? 'arm64' : 'x64', PACKAGE_SOURCE_REF: 'master', PACKAGE_SOURCE_SHA: 'b'.repeat(40), PACKAGE_VERSION: '1.0.0',
+    DSH_DESKTOP_TARGET_ARCH: target === 'mac-arm64' ? 'arm64' : 'x64', PACKAGE_SOURCE_REF: 'main', PACKAGE_SOURCE_SHA: 'b'.repeat(40), PACKAGE_VERSION: '1.0.0',
     PACKAGE_SIGNING: qualification === 'unsigned' ? 'unsigned' : 'signed', PACKAGE_SKIP_NOTARIZATION: qualification === 'unnotarized' ? 'true' : 'false', GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '2',
     GITHUB_STEP_SUMMARY: join(root, 'summary.md'),
     DESKTOP_PUBLISH_RUNNERS: JSON.stringify({ dedicated: { label: 'dsh-dedicated', target: [target] } }),
@@ -112,11 +112,11 @@ it.each([
   expect(manifest.source.publishRequested).toBeUndefined()
   const summary = await readFile(env.GITHUB_STEP_SUMMARY, 'utf8')
   if (debug) {
-    expect(summary).toContain('不能发布到 test 或 production')
+    expect(summary).toContain('cannot be published to test or production')
     expect(summary).not.toContain('Publish separately')
     await expect(prepareDesktopPublication({ ...env, DESKTOP_PUBLISH_STABLE: 'true', DESKTOP_PUBLISH_ROUTE: JSON.stringify({
-      runId: '123', attempt: '2', commit: env.GITHUB_SHA, runnerName: env.RUNNER_NAME, target, preset: 'test', sourceRef: 'master', channel: 'stable',
-    }) })).rejects.toThrow('重跑当前发布任务无效')
+      runId: '123', attempt: '2', commit: env.GITHUB_SHA, runnerName: env.RUNNER_NAME, target, preset: 'test', sourceRef: 'main', channel: 'stable',
+    }) })).rejects.toThrow('rerunning this publication job has no effect')
     await expect(summary).toMatchFileSnapshot(`./expected/retained-${qualification}.md`)
   } else expect(summary).toContain('Publish separately with package_run_id=123 and package_run_attempt=2')
 })
@@ -198,7 +198,7 @@ it('retains and plans only the verified nightly AppImage for the selected clean 
   const filename = 'deepseek-harness-1.0.0-linux-x86_64.AppImage'
   const env = {
     DSH_PACKAGING_CONFIG_DIR: config, DSH_PACKAGING_PRESET: 'test', DSH_DESKTOP_UPDATE_CHANNEL: 'nightly',
-    DSH_DESKTOP_TARGET_PLATFORM: 'linux', DSH_DESKTOP_TARGET_ARCH: 'x64', PACKAGE_SOURCE_REF: 'master',
+    DSH_DESKTOP_TARGET_PLATFORM: 'linux', DSH_DESKTOP_TARGET_ARCH: 'x64', PACKAGE_SOURCE_REF: 'main',
     PACKAGE_SOURCE_SHA: commit, PACKAGE_VERSION: '1.0.0', GITHUB_RUN_ID: '1', GITHUB_RUN_ATTEMPT: '1',
     GITHUB_REPOSITORY: 'owner/repo', GITHUB_SHA: 'c'.repeat(40), RUNNER_NAME: 'linux',
     DESKTOP_PUBLISH_RUNNERS: JSON.stringify({ linux: { label: 'dsh-linux', target } }),

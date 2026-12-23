@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-25-chat-preset.zh.md)
-
 ## Problem
 
 The shipped Web presets all prepare the model for work in a workspace: even `minimal` gives it a shell. A person who wants a plain conversation, with the system prompt and context the DeepSeek chat application sends, had to author a preset. The chat application tells the model the date, weekday, location, platform, and language with every message through its latest reminder; no shipped plugin produced that text, so a preset without `time-context` left the model unable to state the date without a web request.

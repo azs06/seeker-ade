@@ -81,8 +81,8 @@ jobs:
   # Setting the variable to 'blacksmith' instead routes the same jobs onto
   # Blacksmith's hosted runners sized per workload (see
   # .agents/notes/implemented/process/2026-07-26-ci-failover-runbook.md). The
-  # in-house pool's readiness is re-proven on every master push by the
-  # serial-linux-selfhosted standby lane in ci-master.yml. Native Windows jobs
+  # in-house pool's readiness is re-proven on every main push by the
+  # serial-linux-selfhosted standby lane in ci-main.yml. Native Windows jobs
   # and their separate DSH_CI_FAILOVER_WINDOWS switch live in ci-windows.yml.
   node-24:
     if: github.event_name == 'pull_request'
@@ -1188,7 +1188,7 @@ jobs:
   # cannot cross workflow files: native Windows jobs report
   # the separate "windows checks passed" verdict from ci-windows.yml, Python
   # jobs report "python checks passed" from ci-python.yml, and Wine plus the
-  # master-only runtime targets live in ci-master.yml.
+  # main-only runtime targets live in ci-main.yml.
   # An explicit status function runs the verdict after failed/skipped needs
   # without keeping a cancelled workflow alive for an obsolete verdict.
   all-checks-passed:

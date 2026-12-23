@@ -6,36 +6,36 @@ on:
   workflow_dispatch:
     inputs:
       package_run_id:
-        description: '打包运行 ID：填写成功的 Package Desktop run ID；发布环境和 release ID 沿用原包'
+        description: 'Package run ID: a successful Package Desktop run; the publication environment and release ID come from that package'
         type: string
         required: true
       publish_stable:
-        description: '发布到 stable（正式版）自动更新渠道'
+        description: 'Publish to the stable automatic-update channel'
         type: boolean
         default: false
         required: true
       publish_develop:
-        description: '发布到 develop（开发版）自动更新渠道'
+        description: 'Publish to the develop automatic-update channel'
         type: boolean
         default: false
         required: true
       publish_nightly:
-        description: '发布到 nightly（每日构建）自动更新渠道'
+        description: 'Publish to the nightly automatic-update channel'
         type: boolean
         default: false
         required: true
       staging_percentage:
-        description: '更新灰度比例：0–100 整数，默认 100；留空沿用包内值，作用于本次勾选的自动更新渠道'
+        description: 'Rollout percentage: integer 0–100, default 100; empty keeps the package value; applies to the channels selected here'
         type: string
         required: false
         default: '100'
       upload_website:
-        description: '同时上传官网固定安装包并刷新缓存（仅 production；默认不勾选防误触）'
+        description: 'Also upload the fixed website installers and refresh the cache (production only; off by default to prevent accidents)'
         type: boolean
         default: false
         required: true
       package_run_attempt:
-        description: '打包尝试次数：留空选择最新一次，且必须成功；失败时不会回退到旧包'
+        description: 'Package run attempt: empty selects the latest, which must have succeeded; a failure never falls back to an older package'
         type: string
         required: false
         default: ''
@@ -55,8 +55,8 @@ jobs:
       selection: ${{ steps.route.outputs.selection }}
       runner: ${{ steps.route.outputs.runner }}
     steps:
-      - name: Require master for publication
-        run: node -e "if (process.env.GITHUB_REF !== 'refs/heads/master') throw new Error('Desktop publication must be dispatched from master')"
+      - name: Require main for publication
+        run: node -e "if (process.env.GITHUB_REF !== 'refs/heads/main') throw new Error('Desktop publication must be dispatched from main')"
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false

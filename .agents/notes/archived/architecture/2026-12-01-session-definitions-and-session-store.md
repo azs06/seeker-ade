@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-01-session-definitions-and-session-store.zh.md)
-
 ## Problem
 
 `@deepseek-ai/dsh-session` was at once the package almost every other package imports and the plugin that provides `ctx.sessions`. One root entry exported the event types, the brand constructors, the event type guards, and the validators together with the `Session` class, the `SessionStore` service, and the incremental fold behind `session.surface`.

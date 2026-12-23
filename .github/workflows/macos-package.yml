@@ -4,46 +4,46 @@ on:
   workflow_dispatch:
     inputs:
       source_ref:
-        description: '打包源码：test 支持仓库内分支或 dsh-v* tag；production 仅支持 master 或 dsh-v* tag；源码须包含 CI 适配脚本'
+        description: 'Package source: test accepts a branch in this repository or a dsh-v* tag; production accepts only main or a dsh-v* tag; the source must contain the CI adapter scripts'
         type: string
-        default: master
+        default: main
         required: true
       preset:
-        description: '打包环境：选择机器上的 test 或 production 配置；同时决定后续发布环境'
+        description: 'Package environment: selects the test or production configuration on the machine, and also the later publication environment'
         type: choice
         options: [test, production]
         default: test
         required: true
       update_channel:
-        description: '升级通道：包内渠道标记（stable、develop 或 nightly，与版本后缀无关；不自动改变用户选择或解锁 nightly）'
+        description: 'Update channel: channel marker inside the package (stable, develop, or nightly, independent of the version suffix; it does not change the user selection or unlock nightly)'
         type: choice
         options: [stable, develop, nightly]
         default: stable
         required: true
       version_mode:
-        description: '版本模式：default 按环境自动选择（test 取 build-number，production 取 follow-dsh）；follow-dsh 跟随 dsh 包版本号；build-number 自动追加构建编号；manual 手填'
+        description: 'Version mode: default selects by environment (test uses build-number, production uses follow-dsh); follow-dsh uses the dsh package version; build-number appends the build number; manual uses the version you enter'
         type: choice
         options: [default, follow-dsh, build-number, manual]
         default: default
         required: true
       build_version:
-        description: '手动版本号：仅 manual 时填写完整版本；须为产品原版本或受支持的预发布后缀'
+        description: 'Manual version: the complete version, for manual mode only; must be the product version or a supported prerelease suffix'
         type: string
         default: ''
         required: false
       test_release_id:
-        description: '测试 release ID：32 位小写十六进制随机前缀（非鉴权）；留空使用机器默认值，连续升级测试须保持相同值'
+        description: 'Test release ID: random prefix of 32 lowercase hexadecimal digits (not authentication); empty uses the machine default; keep the same value across consecutive upgrade tests'
         type: string
         default: ''
         required: false
       compression_level:
-        description: 'ZIP 压缩等级：只影响 ZIP 和自动升级下载，不影响 DMG；3 打包较快，7 压缩更强'
+        description: 'ZIP compression level: affects only the ZIP and automatic-update download, not the DMG; 3 packages faster, 7 compresses more'
         type: choice
         options: ['3', '7']
         default: '3'
         required: true
       skip_notarization:
-        description: '跳过公证和 stapling：仅限内部调试，禁止发布到 test / production 或用于自动更新；需要发布请勿勾选'
+        description: 'Skip notarization and stapling: internal debugging only; such a package must not be published to test / production or used for automatic updates; leave off to publish'
         type: boolean
         default: false
         required: true
@@ -98,7 +98,7 @@ jobs:
           const cp=require('node:child_process'); const preset=process.env.DSH_PACKAGING_PRESET;
           if(!['test','production'].includes(preset)) throw Error('Unknown packaging preset');
           const tag=/^dsh-v[0-9][0-9A-Za-z.-]*$/.test(ref);
-          if(preset==='production' && ref!=='master' && !tag) throw Error('Production source must be master or dsh-v*');
+          if(preset==='production' && ref!=='main' && !tag) throw Error('Production source must be main or dsh-v*');
           if(tag) {
           const v=JSON.parse(fs.readFileSync('package.json','utf8')).version;
           if(ref!=='dsh-v'+v) throw Error('Source tag must match product version');

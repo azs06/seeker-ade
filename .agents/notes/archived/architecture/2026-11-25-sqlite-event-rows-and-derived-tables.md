@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-25-sqlite-event-rows-and-derived-tables.zh.md)
-
 ## Problem
 
 The opt-in SQLite Session store kept each durable write as one frame: the batch's events as JSON lines, Zstandard-compressed, keyed by Segment and start sequence. A frame carries no per-event sequence, type, or time, so SQL cannot filter, count, or aggregate events; counting events by type means decoding every frame. Frames compress well only when they hold many events, and live writes carry a few, so matching JSONL's size needed a second step that merged short frames after the fact. That step rewrote stored rows, cost write latency, and was reverted.

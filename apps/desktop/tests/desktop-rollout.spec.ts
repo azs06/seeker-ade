@@ -262,8 +262,8 @@ it.each(['apply', 'changed-approval', 'replaced-feed', 'website'] as const)('che
     expect(await readFile(env.GITHUB_OUTPUT, 'utf8')).toContain(`rollout-requested=${scenario !== 'website'}\n`)
     if (scenario === 'website') {
       const summary = await readFile(env.GITHUB_STEP_SUMMARY, 'utf8')
-      expect(summary).toContain('仅官网发布跳过渠道首次发布记录校验')
-      expect(summary).toContain('固定下载地址无防降级保护，发布较早版本会替换较新安装包')
+      expect(summary).toContain('A website-only publication skips the first-publication check for channels')
+      expect(summary).toContain('The fixed download URL has no downgrade protection: publishing an older version replaces a newer installer')
     }
     const mock = transport(dump({ ...(load(nightlyPlan.expected) as object), stagingPercentage: 10 }))
     if (scenario === 'replaced-feed') mock.replace(null)
@@ -447,18 +447,18 @@ it.each(['missing-yaml', 'wrong-approval', 'not-uploaded', 'wrong-zone', 'not-se
     } finally { vi.restoreAllMocks(); await rm(f.root, { recursive: true, force: true }) }
   })
 
-it('executes the master guard and keeps all rollout preflights ahead of dependency installation', async () => {
+it('executes the main guard and keeps all rollout preflights ahead of dependency installation', async () => {
   const workflow = load(await readFile('.github/workflows/desktop-rollout.yml', 'utf8')) as {
     jobs: Record<string, { steps: Array<{ id?: string; run?: string; uses?: string; env?: Record<string, string> }> }>
   }
   const route = workflow.jobs.route!.steps
   const command = route[0]!.run!
-  for (const ref of ['refs/heads/master', 'refs/heads/stale-feature']) {
+  for (const ref of ['refs/heads/main', 'refs/heads/stale-feature']) {
     const result = spawnSync(process.execPath, ['-e', command.slice('node -e "'.length, -1)], {
       env: { ...process.env, GITHUB_REF: ref }, encoding: 'utf8', timeout: 30_000,
     })
     expect(result.error).toBeUndefined()
-    expect(result.status).toBe(ref === 'refs/heads/master' ? 0 : 1)
+    expect(result.status).toBe(ref === 'refs/heads/main' ? 0 : 1)
   }
   const preflight = route.findIndex(step => step.id === 'preflight')
   expect(preflight).toBeGreaterThan(0)

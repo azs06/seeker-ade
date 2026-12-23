@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-27-flat-side-families.zh.md)
-
 ## Problem
 
 A conversation's Session panel lists its side conversations, and archiving a conversation has to find them. With the [source recorded as `parentSession`](2026-11-26-side-conversation-source.md), every consumer that needed "the side conversations of X" scanned the whole Session list or corpus on each change, and nested side conversations — `/side` inside a side conversation — made the relationship a chain: listing the family meant walking sources through other side conversations, and the Host would have needed its own index, loaded from the corpus at start and resolved through cycles, plus a wire field naming each side conversation's main conversation so the Client could group without walking.

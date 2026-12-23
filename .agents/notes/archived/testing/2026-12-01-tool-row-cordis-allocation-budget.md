@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-01-tool-row-cordis-allocation-budget.zh.md)
-
 ## Problem
 
 Opening a Session with many Tool results spent about a quarter of the browser main thread's busy time in Cordis (#9437). Every Tool row subscribed to the Host facts with its own `ctx.on('connection/reset')`, and every context property read through the Cordis proxy captured an `Error` stack before it knew whether the access would fail. The [long-session benchmark](../../../../benchmarks/long-session-browser/README.md) budgets open and paging wall time with only 40 Tool results, so neither cost reached a budget. Wall times on shared runners also vary too much to separate this change.

@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       cua_macos_run_id:
-        description: 'macOS CUA helper run ID，留空复用源码逐字节一致的产物，无匹配则构建'
+        description: 'macOS CUA helper run ID; empty reuses an artifact built from byte-identical sources, or builds one when none matches'
         type: string
         required: false
         default: ''
       cua_windows_run_id:
-        description: 'Windows CUA helper 原始签名 run ID，留空复用同一提交和 SDK 的签名 ZIP，无匹配则构建'
+        description: 'Original signing run ID of the Windows CUA helper; empty reuses the signed ZIP for the same commit and SDK, or builds one when none matches'
         type: string
         required: false
         default: ''
@@ -188,10 +188,10 @@ jobs:
           CUA_WINDOWS_ARTIFACT_ID: ${{ needs.cua-helper-windows.outputs.artifact-id }}
         run: |
           {
-            printf '采用 macOS CUA helper 构建 run ID `%s`，artifact ID `%s`。\n\n' "$CUA_MACOS_RUN_ID" "$CUA_MACOS_ARTIFACT_ID"
-            printf '采用 Windows CUA helper 构建 run ID `%s`，artifact ID `%s`。\n\n' "$CUA_WINDOWS_RUN_ID" "$CUA_WINDOWS_ARTIFACT_ID"
-            printf '%s\n\n' 'npm 部分发布失败时，只重跑 Publish to npm job，复用原 dsh-npm-tarballs；不要重跑全部 job。'
-            printf '必须重新打包时，指定原始构建 `cua_macos_run_id=%s` 和 `cua_windows_run_id=%s`。Windows 重新签名会改变文件哈希，原产物不可用时请停止重试。\n' "$CUA_MACOS_RUN_ID" "$CUA_WINDOWS_RUN_ID"
+            printf 'Using macOS CUA helper build run ID `%s`, artifact ID `%s`.\n\n' "$CUA_MACOS_RUN_ID" "$CUA_MACOS_ARTIFACT_ID"
+            printf 'Using Windows CUA helper build run ID `%s`, artifact ID `%s`.\n\n' "$CUA_WINDOWS_RUN_ID" "$CUA_WINDOWS_ARTIFACT_ID"
+            printf '%s\n\n' 'If npm publication fails partway, rerun only the Publish to npm job, which reuses the original dsh-npm-tarballs; do not rerun all jobs.'
+            printf 'If you must repackage, pass the original builds `cua_macos_run_id=%s` and `cua_windows_run_id=%s`. Signing again on Windows changes the file hash, so stop retrying when the original artifact is unavailable.\n' "$CUA_MACOS_RUN_ID" "$CUA_WINDOWS_RUN_ID"
           } >> "$GITHUB_STEP_SUMMARY"
 
       # pnpm's default scheduler width; the recorded publish order drives publication.

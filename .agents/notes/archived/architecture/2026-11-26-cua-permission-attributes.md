@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-26-cua-permission-attributes.zh.md)
-
 ## Problem
 
 A Windows launcher and the application that owns its windows can have different native application IDs. Feishu's Start menu entry `com.electron.Feishu` starts `Feishu\Feishu.exe`, while its window belongs to `Feishu\app\Feishu.exe` and exposes no explicit or package AUMID. Comparing one authorization ID asks the user twice for one product. Inferring relationships from publishers, directories or process ancestry groups programs that the user may intend to authorize separately. Any solution must leave native discovery, window ownership and launch waiting unchanged.

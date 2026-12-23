@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-18-weighted-approval-as-review.zh.md)
-
 ## Problem
 
 This note records the pilot, when the status still enforced the score. Its ruleset settings, credential grants and observations below describe that stage, not current configuration. The [retirement decision](2026-12-03-retire-weighted-approval-checks.md) supersedes status and check publication; the machine identity and credential separation remain in use.

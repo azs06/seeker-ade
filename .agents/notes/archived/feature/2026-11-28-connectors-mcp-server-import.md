@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-28-connectors-mcp-server-import.zh.md)
-
 ## Problem
 
 A person who already runs MCP servers in Codex or Claude Code adds each of them to DSH by retyping it into the server form of the [Connectors tab](../../../../packages/experimental/client-ui-connectors/README.md), the page that [adds custom servers](2026-11-04-connectors-custom-mcp-servers.md). Both tools keep their servers in a file with fields of its own: Codex in a TOML file, Claude Code in a JSON file that also holds servers per project. An entry can hold secrets, a command that runs on the Host, and authentication settings that a DSH row expresses in another way or not at all.

@@ -3,8 +3,8 @@
 # enforces the deployment tag policy and requires reviewer approval.
 #
 # The build signal does not depend on this workflow. Every pull request builds
-# the production site through `check:ci:static`, and ci-master.yml builds it
-# again on master.
+# the production site through `check:ci:static`, and ci-main.yml builds it
+# again on main.
 name: Deploy documentation
 
 on:

@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-25-self-owned-math-grammar.zh.md)
-
 ## Problem
 
 Settled Markdown parsed math with `micromark-extension-math` and `mdast-util-math`, plus a compatibility extension that added `\(…\)`, `\[…\]`, and same-line `$$…$$` blocks beside them. Three upstream rules cannot be configured and do not fit model replies:

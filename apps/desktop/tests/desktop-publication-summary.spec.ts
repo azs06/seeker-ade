@@ -28,7 +28,7 @@ it('shows production destinations and tag after approval with upload-byte finger
   expect(summary).toContain('/stable/deepseek-harness-1.0.0-win-x64.exe')
   expect(summary).toContain('https&#58;//download.example.com/dsh-desk/feeds/win-x64/stable.yml')
   expect(summary).toContain(createHash('sha256').update('version: 1.0.0\n').digest('hex'))
-  expect(summary).not.toContain('测试 release ID |')
+  expect(summary).not.toContain('Test release ID |')
   expect(summary).not.toContain('SECRET_KEY')
   expect(summary).not.toContain('/not-read/')
 })
@@ -51,10 +51,10 @@ it('shows the fixed website replacement before production approval only when sel
   const summary = await desktopPublicationSummary(source, planned, 'c'.repeat(64), true, 'desktop-production')
   await expect(summary).toMatchFileSnapshot('./expected/publication-production-website.md')
   expect(summary).toContain('download.deepseek.com/desktop/dsh-latest-windows-x64.exe')
-  expect(summary).toContain('无防降级保护')
-  expect(await desktopPublicationSummary(source, planned, 'c'.repeat(64), false, 'desktop-production')).not.toContain('官网固定安装包')
+  expect(summary).toContain('without downgrade protection')
+  expect(await desktopPublicationSummary(source, planned, 'c'.repeat(64), false, 'desktop-production')).not.toContain('Fixed website installer')
   expect(await desktopPublicationSummary({ ...source, preset: 'test', testReleaseId: 'a'.repeat(32) },
-    [{ channel: 'stable', plan: { ...plan, environment: 'test' } }], 'c'.repeat(64), true, 'desktop-test')).not.toContain('官网固定安装包')
+    [{ channel: 'stable', plan: { ...plan, environment: 'test' } }], 'c'.repeat(64), true, 'desktop-test')).not.toContain('Fixed website installer')
 })
 
 it('shows the automatic deployment environment for a production nightly-only publication', async () => {

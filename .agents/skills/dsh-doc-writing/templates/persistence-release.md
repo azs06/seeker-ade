@@ -1,6 +1,6 @@
 # Template: persistence-release
 
-Use this kind for `docs/persistence-changes/releases/dsh-v<version>.md` and its Chinese sibling. These records reconstruct tagged persistence types for human comparison and format validation. They are observations, not compatibility acknowledgements, and do not participate in the current-source history.
+Use this kind for `docs/persistence-changes/releases/dsh-v<version>.md`. These records reconstruct tagged persistence types for human comparison and format validation. They are observations, not compatibility acknowledgements, and do not participate in the current-source history.
 
 ## Frontmatter
 
@@ -14,9 +14,9 @@ kind: persistence-release
 ## Sections
 
 1. **Summary:** explain the concrete type differences or lack of differences from the preceding available tag and state the Session writer version when relevant.
-2. **Table of Contents:** link the following sections with shared bilingual anchors.
+2. **Table of Contents:** link the following sections with stable anchors.
 3. **Release evidence:** name the source tag and tagged source paths, then link the preceding record and schema companion with relative paths. Identify reconstruction limits.
-4. **Declaration:** include exactly one `yaml persistence-release` block with `schemaVersion: 1`, `tag`, `previous`, `sessionFormatVersion`, and `changes`. Each change names `root`, `before`, and `after`; null represents absence. Both languages contain identical machine blocks.
+4. **Declaration:** include exactly one `yaml persistence-release` block with `schemaVersion: 1`, `tag`, `previous`, `sessionFormatVersion`, and `changes`. Each change names `root`, `before`, and `after`; null represents absence.
 5. **Structural changes:** list mechanically detected paths and kinds. Current-rule classifications are informational; they do not establish historical release safety or imply that the observed writer version increased.
 6. **Verification:** state executed reconstruction and validation evidence. `pnpm run verify-persistence-releases` validates the committed archive without source checkouts, Git, or network access.
 7. **Dev Note:** reserve this section for non-authoritative working context, or write `None.`.

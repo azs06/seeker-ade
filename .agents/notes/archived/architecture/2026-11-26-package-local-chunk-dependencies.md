@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-26-package-local-chunk-dependencies.zh.md)
-
 ## Problem
 
 The dynamic Client preset builds a package's browser half with Rolldown, which splits every source `import()` into a `client.<name>.js` chunk. Rolldown also moves code that several chunks share, including its CommonJS helper `\0rolldown/runtime.js`, into common chunks, and every chunk that uses them requires those chunks synchronously. The [loading model](2026-07-23-client-plugin-loading-model.md) required self-contained output: a factory's `require` answered only module-table requests, and `require.async` loaded exactly one chunk. A package whose lazy modules import each other, such as syntax grammars that embed other grammars, could not split by `import()`, and an entry that shared one module with a lazy chunk failed at runtime on its synchronous `require("./client.<name>.js")`.

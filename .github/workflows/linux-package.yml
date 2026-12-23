@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       test_release_id:
-        description: '测试 release ID：32 位小写十六进制；留空只检查 runner；连续升级使用同一专用 ID'
+        description: 'Test release ID: 32 lowercase hexadecimal digits; empty only checks the runner; use one dedicated ID for consecutive upgrades'
         type: string
         required: false
 

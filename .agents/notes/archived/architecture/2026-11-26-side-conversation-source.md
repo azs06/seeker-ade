@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-26-side-conversation-source.zh.md)
-
 ## Problem
 
 A side conversation is an ordinary fork opened beside its source; listing a source's side conversations needs a durable source relationship. The [independent-forks decision](2026-10-23-independent-session-forks.md) left ordinary forks without a durable source id, so nothing durable connected a side conversation to the conversation it was forked from. The only durable relationship field, `SessionHeader.parentSession`, was written for subagents alone, and three consumers read its presence as proof of delegation: auto-review granted the sender matching `parentSession` direct-parent instruction authority, IM resolved a child's hosted chat and grants by walking `parentSession`, and the session log export packed every `parentSession` descendant as a subagent log.

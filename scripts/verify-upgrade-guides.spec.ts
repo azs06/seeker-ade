@@ -35,11 +35,6 @@ const VALID = [
   '',
 ].join('\n')
 
-const VALID_ZH = VALID
-  .replace('description: "The `--preset` flag is removed."', 'description: "移除 `--preset` 参数。"')
-  .replace('## Change', '## 变更')
-  .replace('## Migration', '## 迁移')
-
 function writeGuides(root: string, files: Record<string, string>): void {
   for (const [file, source] of Object.entries(files)) {
     const path = join(root, 'docs/upgrade-guide', file)
@@ -57,7 +52,7 @@ function fixtureRoot(files: Record<string, string>): string {
 
 /** Run Git with an identity and no user or system configuration, so the fixture ignores the host's settings. */
 function git(cwd: string, ...args: string[]): string {
-  return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=master', ...args], {
+  return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...args], {
     cwd,
     encoding: 'utf8',
     env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
@@ -73,32 +68,32 @@ function commit(root: string, version: string, files: Record<string, string>): v
 }
 
 describe('upgrade guide gate', () => {
-  it('accepts an absent tree and conforming guide pairs, including prerelease versions and CRLF files', () => {
+  it('accepts an absent tree and conforming guides, including prerelease versions and CRLF files', () => {
     expect(collectUpgradeGuideViolations(fixtureRoot({}))).toEqual([])
     expect(collectUpgradeGuideViolations(fixtureRoot({
       'v0.1.7-rc.2/profile-flag/guide.md': VALID,
-      'v0.1.7-rc.2/profile-flag/guide.zh.md': VALID_ZH,
-      'v0.1.7-rc.2/profile-flag/guide.i18n.yaml': 'not parsed by this gate\n',
       'v1.0.0/crlf-item/guide.md': VALID.replaceAll('\n', '\r\n'),
     }))).toEqual([])
   })
 
-  it('rejects files outside the version/item/guide pair layout', () => {
+  it('rejects files outside the version/item/guide layout', () => {
     expect(collectUpgradeGuideViolations(fixtureRoot({
       'README.md': VALID,
       '0.1.7/item/guide.md': VALID,
       'v0.1/item/guide.md': VALID,
       'v0.1.7/Item_Name/guide.md': VALID,
       'v0.1.7/item/notes.md': VALID,
+      'v0.1.7/item/guide.zh.md': VALID,
       'v0.1.7/item/extra/guide.md': VALID,
     }))).toEqual([
       'docs/upgrade-guide/0.1.7/item/guide.md',
       'docs/upgrade-guide/README.md',
       'docs/upgrade-guide/v0.1.7/Item_Name/guide.md',
       'docs/upgrade-guide/v0.1.7/item/extra/guide.md',
+      'docs/upgrade-guide/v0.1.7/item/guide.zh.md',
       'docs/upgrade-guide/v0.1.7/item/notes.md',
       'docs/upgrade-guide/v0.1/item/guide.md',
-    ].map(path => `${path}: only v<semver>/<kebab-case-item>/guide.{md,zh.md,i18n.yaml} files belong in docs/upgrade-guide`))
+    ].map(path => `${path}: only v<semver>/<kebab-case-item>/guide.md files belong in docs/upgrade-guide`))
   })
 
   it('rejects missing, extra, or invalid frontmatter fields', () => {
@@ -131,22 +126,11 @@ describe('upgrade guide gate', () => {
     expect(violations[0]).toBe('docs/upgrade-guide/v0.1.7/extra/guide.md: headings must be one "#" title followed by "## Change", "## Migration"; got "# `--profile` replaces `--preset`", "## Change", "## Migration", "## References"')
   })
 
-  it('checks the Chinese sibling against its own section names and metadata', () => {
-    expect(collectUpgradeGuideViolations(fixtureRoot({
-      'v0.1.7/english-headings/guide.zh.md': VALID,
-      'v0.1.7/wrong-kind/guide.zh.md': VALID_ZH.replace('kind: upgrade-guide', 'kind: guide'),
-    }))).toEqual([
-      'docs/upgrade-guide/v0.1.7/english-headings/guide.zh.md: headings must be one "#" title followed by "## 变更", "## 迁移"; got "# `--profile` replaces `--preset`", "## Change", "## Migration"',
-      'docs/upgrade-guide/v0.1.7/wrong-kind/guide.zh.md: kind must be upgrade-guide',
-    ])
-  })
-
-  it('rejects an English guide over 500 words, counting frontmatter, and leaves the Chinese sibling uncounted', () => {
+  it('rejects a guide over 500 words, counting frontmatter', () => {
     const words = VALID.split(/\s+/u).filter(Boolean).length
     expect(collectUpgradeGuideViolations(fixtureRoot({
       'v0.1.7/at-limit/guide.md': `${VALID}${'word '.repeat(500 - words)}\n`,
       'v0.1.7/over-limit/guide.md': `${VALID}${'word '.repeat(501 - words)}\n`,
-      'v0.1.7/over-limit/guide.zh.md': `${VALID_ZH}${'词 '.repeat(600)}\n`,
     }))).toEqual(['docs/upgrade-guide/v0.1.7/over-limit/guide.md: 501 words exceeds the 500-word ceiling'])
   })
 
@@ -161,18 +145,18 @@ describe('upgrade guide gate', () => {
       vi.unstubAllEnvs()
     })
 
-    /** An `origin` whose master holds released guides and whose `release/dsh-0.2.1` branch adds a backported one. */
+    /** An `origin` whose main holds released guides and whose `release/dsh-0.2.1` branch adds a backported one. */
     function originRoot(): string {
       const origin = fixtureRoot({})
       git(origin, 'init', '-q')
       commit(origin, '0.2.2-alpha.3', { 'v0.2.2-alpha.3/frozen/guide.md': VALID, 'v0.2.2-alpha.3/moving/guide.md': VALID })
       git(origin, 'checkout', '-q', '-b', 'release/dsh-0.2.1')
       commit(origin, '0.2.1-rc.4', { 'v0.2.1-rc.4/backport/guide.md': VALID })
-      git(origin, 'checkout', '-q', 'master')
+      git(origin, 'checkout', '-q', 'main')
       return origin
     }
 
-    /** A clone of `origin`'s master whose index bumps the root version to 0.2.2-rc.1 and stages `files`. */
+    /** A clone of `origin`'s main whose index bumps the root version to 0.2.2-rc.1 and stages `files`. */
     function bumpedClone(origin: string, files: Record<string, string>, ...cloneArgs: string[]): string {
       const root = fixtureRoot({})
       git(root, 'clone', '-q', '--single-branch', ...cloneArgs, origin, '.')
@@ -192,13 +176,13 @@ describe('upgrade guide gate', () => {
       const root = bumpedClone(originRoot(), {
         'v0.2.2-alpha.3/stale/guide.md': VALID,
         'v0.2.1-rc.4/backport/guide.md': VALID,
-        'v0.2.1-rc.4/backport/guide.zh.md': VALID_ZH,
+        'v0.2.1-rc.4/unreleased/guide.md': VALID,
         'v0.2.0-rc.2/no-branch/guide.md': VALID,
         'README.md': VALID,
       })
       expect(collectStaleUpgradeGuideAdditions(root, 'HEAD')).toEqual([
         'docs/upgrade-guide/v0.2.0-rc.2/no-branch/guide.md',
-        'docs/upgrade-guide/v0.2.1-rc.4/backport/guide.zh.md',
+        'docs/upgrade-guide/v0.2.1-rc.4/unreleased/guide.md',
         'docs/upgrade-guide/v0.2.2-alpha.3/stale/guide.md',
       ].map(path => `${path}${MESSAGE}`))
       expect(git(root, 'for-each-ref', 'refs/remotes/origin/release')).toBe('')

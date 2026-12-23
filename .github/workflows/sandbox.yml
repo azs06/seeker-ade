@@ -1,6 +1,6 @@
 # Sandbox CI: the keyless real-kernel confinement proofs, plus the darwin
 # unit-parity job (unit-darwin) that needs the matrix's macOS image. This
-# master-only reference stays outside the pull-request verdict; historical rationale in
+# main-only reference stays outside the pull-request verdict; historical rationale in
 # .agents/notes/archived/process/2026-07-21-serial-cross-platform-ci-reference.md.
 # A separate workflow from ci.yml because the axis is different — the e2e jobs
 # fan out over OS×runner (kernel capabilities), not node versions. The Landlock
@@ -10,7 +10,7 @@ name: Sandbox
 
 on:
   push:
-    branches: [master]
+    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -138,7 +138,7 @@ jobs:
   # The unit suite runs on ubuntu in ci.yml's Linux jobs; macos-latest is this
   # workflow's only darwin runner, so the platform-dependent unit expectations
   # (Seatbelt path canonicalization: /tmp IS /private/tmp — sandbox semantics,
-  # hence this workflow rather than ci-master.yml) take their darwin branch only
+  # hence this workflow rather than ci-main.yml) take their darwin branch only
   # here. A job of its own so the seatbelt e2e leg keeps the matrix budget. The
   # budget below is a completion ceiling, not a latency target: the full suite
   # takes 16 minutes on a fast macos-latest runner and was under half done at

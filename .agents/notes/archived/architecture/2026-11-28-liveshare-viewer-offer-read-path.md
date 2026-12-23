@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-28-liveshare-viewer-offer-read-path.zh.md)
-
 ## Problem
 
 The `share-viewer` policy computes its bindings for every reader call, for every Session row an `allows()` filter checks in `session/list`, `session/search`, `workspace/follow`, and the `session/control` baseline, and for every Session notification the Gateway forwards to a reader. Every computation read the [plugin method catalog](../feature/2026-11-02-liveshare-plugin-method-catalog.md) to intersect the platform's offer with the share's selection, and the catalog was rebuilt from the Typert registry each time.

@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-27-ptc-dispatch-fold-quadratic.zh.md)
-
 ## Problem
 
 Opening a real computer-use Session in the Web GUI took seconds before the conversation appeared. The Session JSONL expands to 50,294 events, and 49,258 of them are nested PTC dispatch events: 24,629 `tool/ptc-dispatch-start` and 24,629 `tool/ptc-dispatch`, with up to 20,480 subcalls under one parent call. The Client requests `maxMessages: 500` with `turnWindow { minMessages: 50, minTurns: 2 }`, so it intends to read a bounded tail; the resulting window held 50,260 events, almost the whole log. The [Chat Tool Definition](../../../../packages/client/ui-chat/src/client/conversation-nodes/tool.ts) folded that window in 8,950 ms. Its `updateDispatch` found the child with `findIndex`, copied the parent's whole child array, and copied every parent edge into a new `Map` for each dispatch event, so one parent with n children cost O(n²).

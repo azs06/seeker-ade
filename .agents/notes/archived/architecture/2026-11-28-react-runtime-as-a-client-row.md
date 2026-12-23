@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-28-react-runtime-as-a-client-row.zh.md)
-
 > The [Client shell layering note](2026-08-15-client-shells-and-dynamic-packages.md) owns build forms, shared module requests, and dependency declarations for every Client package. This note supersedes two decisions of that note: that the Web shell seeds React and the React-based third-party library, and that a module request has only two suppliers. `client-store` remains the `staticLinked` library that the shell seeds ([three Client packages note](2026-11-27-client-packages-as-immediately-dynamic-plugins.md)).
 
 ## Problem

@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-09-forge-gitlab-signed-in-hosts.zh.md)
-
 ## Problem
 
 The GitLab provider served only the hosts of its `hosts` setting. A user whose GitLab CLI was already signed in to a self-managed host had to type that host again on the provider's Plugins page before its merge request links and Git remotes were recognized (#10154).

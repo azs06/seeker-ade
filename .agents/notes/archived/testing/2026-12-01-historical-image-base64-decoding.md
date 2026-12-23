@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-01-historical-image-base64-decoding.zh.md)
-
 ## Problem
 
 When a user opens a Session whose history holds an image, the Web GUI reads each image through `Session.readAttachment()` in [api-session-controller](../../../../packages/api/session-controller/README.md). The Host returns the stored bytes as base64 text. Decoding that text with `atob` and `Uint8Array.from(binary, char => char.charCodeAt(0))` calls the mapper once per byte through the string iterator. Issue #9438 measured that decode at 44 ms for a 1 MB image and 178 ms for a 4 MB image in a browser, against 0.15 ms with `Uint8Array.fromBase64`. Copying the bytes again in the historical image cache of [ui-conversation](../../../../packages/client/ui-conversation/README.md) before building the Blob adds one more pass over them.

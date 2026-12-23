@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-08-review-coverage-in-weighted-approval.zh.md)
-
 ## Problem
 
 Review-area coverage lived in the `Policy / Approve Check` job, whose action published `Policy / Reviewer Check`. While files awaited review it showed `action_required`, which GitHub renders as a failed check, and the advisory result duplicated event wiring outside the weighted approval machine. The job had absorbed the review check in place of the head-diff approval check its `MERGE_POLICY_HEAD_DIFF` mode was meant to control, so the approval-allow enforcement for files changed after an approval no longer ran. The machine's status comment also named no reviewers even though the check repository computed them, so a pull request waiting for review had both a failing CI row and a comment that did not say whom to ask.

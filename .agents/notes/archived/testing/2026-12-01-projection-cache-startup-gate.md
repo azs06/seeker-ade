@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-01-projection-cache-startup-gate.zh.md)
-
 ## Problem
 
 `SessionProjectionCache` opens the `session_projcache` domain in `Service.init`, and the domain reads and validates every stored record before `dsh web`, the desktop app, or a headless run is ready. One DSH home with 5,355 Sessions held 12.1 million JSON values in 424 MB of indented record documents. Validation walked every checkpoint value with `isJsonValue` and copied every row through Zod, which took longer than reading and parsing the files. The session-corpus benchmarks start their Host before the timed list, so no gate measured this startup cost.

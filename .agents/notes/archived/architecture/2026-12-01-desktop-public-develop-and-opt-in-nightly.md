@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-01-desktop-public-develop-and-opt-in-nightly.zh.md)
-
 ## Problem
 
 Users need a visible choice between stable releases and development releases without opting into daily builds. Reusing `nightly` for both development releases and daily experiments makes that choice ambiguous. Legacy installations also used `nightly` as an implicit default, so treating every old nightly request as a development opt-in would move ordinary users away from stable releases.

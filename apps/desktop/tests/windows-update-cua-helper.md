@@ -1,37 +1,37 @@
-# Windows Desktop 自动更新时的 CUA helper 验证
+# CUA helper checks for the Windows Desktop automatic update
 
-从同一份已安装的 A 快照更新到 B，比较 helper 未启动与正在执行 CUA 操作两种情况。每组回答三个问题：安装器是否成功，自动重启后的 Desktop 和磁盘 helper 是否属于 B，第一次 CUA 请求由哪一个 helper 进程执行。
+Update from the same installed A snapshot to B, and compare two cases: the helper has not started, and the helper is running a CUA operation. Each run answers three questions: whether the installer succeeded, whether the automatically restarted Desktop and the helper on disk belong to B, and which helper process served the first CUA request.
 
-| A → B 场景 | 实验状态 | 安装器退出 | 重启后的 Desktop / 磁盘 helper | 首次 CUA 的服务路径 / SHA-256 |
+| A → B scenario | Experiment status | Installer exit | Desktop / helper on disk after restart | Service path / SHA-256 of the first CUA request |
 | --- | --- | --- | --- | --- |
-| helper 未启动（A 关闭 CUA，B 重启后启用） | 未运行 | — | — | — |
-| CUA 已启用，未主动调用（A 自动启动了 helper） | 未运行 | — | — | — |
-| 正在执行 CUA 操作 | 未运行 | — | — | — |
+| Helper not started (CUA off in A, turned on after B restarts) | Not run | — | — | — |
+| CUA on, never called (A started the helper automatically) | Not run | — | — | — |
+| CUA operation in progress | Not run | — | — | — |
 
-A 的 helper 必须由 Host 进程持有共享服务的 Job 句柄，这样 A 的 Host 一退出，内核就结束 A 的共享服务。A 的 helper 不含这一逻辑时，共享服务在 Host 退出后继续空闲存活，默认 600000 ms，其间安装器无法备份目录；这种 A 只用于[失败对照](#old-helper-control)。安装器不检查也不结束 helper。
+The Host process of A must hold a Job handle for the shared service, so that the kernel ends A's shared service as soon as A's Host exits. When A's helper lacks this logic, the shared service stays alive and idle after the Host exits, for 600000 ms by default, and the installer cannot back up the directory during that time; use such an A only for the [failure control](#old-helper-control). The installer neither checks for nor ends the helper.
 
-## 已从源码核对的行为
+## Behavior checked against the source
 
-| 环节 | 实现与取证点 |
+| Step | Implementation and evidence |
 | --- | --- |
-| 左下角账户行 | 更新按钮经 `updates.open()`、`updatesOpen` IPC 进入主进程的 `openUpdatePrompt()`。选择可用版本开始下载，准备就绪后另行确认重启。分别记录两次点击。[按钮](../../../packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.tsx) · [更新入口](../../../packages/client/ui-settings-general/src/client/desktop-update-source.ts) · [preload](../src/preload-app.ts) · [主进程](../src/main.ts) |
-| 安装交接 | 确认前 Host 检查活动任务，确认后锁定并复查。安装要求 Host 在 10 秒优雅关闭期限内退出、退出码为 0，并已发送 `shutdown-complete`。准备完成后调用 `quitAndInstall(true, true)` 请求静默安装并重启。[Host 退出](../src/host-process.ts) · [更新协调器](../src/update-coordinator.ts) |
-| 文件替换 | NSIS 按完整路径检查 Desktop 主程序，同路径更新先把 B 解到同卷的 `<安装目录>.new-*`，再将现有目录移到 `.old-*` 并将 B 提升到正式路径。目录操作对 Windows 错误 5、32、33 有限重试，提升失败会尝试恢复旧目录。安装器不检查也不结束 helper 进程。[安装器](../scripts/installer.nsh) · [目录替换与恢复](../scripts/installer-directories.nsh) |
-| helper 的身份 | 内置 x64 helper 在下方 PowerShell 的 `$relativeHelper` 路径。Host 对实际 exe 计算 SHA-256，以该摘要作为 `--runtime-key` 启动 `--serve` 连接器，在原生 Windows 下同时用 `--host-pid` 传入 Host 自身的 PID。连接器打开或创建以用户、会话和摘要区分的命名 kill-on-close Job，把一个句柄复制到 Host 进程，再复用或通过显式 breakaway 在连接器子进程 Job 之外启动 `--shared-server`；服务启动时加入同一命名 Job，由它执行 CUA 请求。管道按用户、Windows 会话和摘要区分，连接器会核对服务端 PID 和映像文件摘要。[打包路径](../scripts/verify-windows-cua-helper.ts) · [ASAR 拆包](../scripts/windows-asar-unpack.mjs) · [路径解析](../../../packages/computer-use/cua-windows/src/native-build.ts) · [服务身份](../../../packages/computer-use/cua-windows/native/entry/SharedRuntime.cs) |
-| helper 的退出 | provider 释放 Agent 连接、关闭连接器 stdin，必要时终止并等待其进程范围退出。共享服务不属于 Host 的执行 Job，而属于上述命名 Job。Host 进程持有的句柄在它退出或被终止时由内核关闭；最后一个句柄关闭时，内核结束服务并释放其 exe 文件流，包括服务卡在原生清理中的情况。Host 仍在运行时，连接清空的服务按空闲倒计时退出，`connectTimeoutMs` 默认 600000 ms。需分别观察 Host、连接器和服务何时退出。[连接器清理](../../../packages/computer-use/cua-windows/src/native-runtime.ts) · [服务生命周期](../../../packages/computer-use/cua-windows/native/entry/NativeServer.cs) · [Job 生命周期](../../../packages/computer-use/cua-windows/native/entry/SharedJob.cs) · [provider 配置](../../../packages/computer-use/cua-windows/src/index.ts) |
+| Account row at the bottom left | The update button reaches `openUpdatePrompt()` in the main process through `updates.open()` and the `updatesOpen` IPC. Selecting an available version starts the download; restart is confirmed separately once it is ready. Record the two clicks separately. [Button](../../../packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.tsx) · [Update entry](../../../packages/client/ui-settings-general/src/client/desktop-update-source.ts) · [preload](../src/preload-app.ts) · [Main process](../src/main.ts) |
+| Installation handoff | The Host checks for active tasks before confirmation, then locks and checks again after it. Installation requires the Host to exit with code 0 within the 10-second graceful-shutdown limit after sending `shutdown-complete`. When preparation finishes, `quitAndInstall(true, true)` requests a silent installation and restart. [Host exit](../src/host-process.ts) · [Update coordinator](../src/update-coordinator.ts) |
+| File replacement | NSIS checks for the Desktop executable by full path. A same-path update first extracts B to `<installation directory>.new-*` on the same volume, then moves the existing directory to `.old-*` and promotes B to the final path. Directory operations retry a limited number of times on Windows errors 5, 32, and 33; a failed promotion tries to restore the old directory. The installer neither checks for nor ends helper processes. [Installer](../scripts/installer.nsh) · [Directory replacement and recovery](../scripts/installer-directories.nsh) |
+| Helper identity | The bundled x64 helper is at the `$relativeHelper` path in the PowerShell below. The Host computes the SHA-256 of the actual executable and starts the `--serve` connector with that digest as `--runtime-key`; on native Windows it also passes its own PID as `--host-pid`. The connector opens or creates a named kill-on-close Job, distinguished by user, session, and digest, and duplicates one handle into the Host process. It then reuses `--shared-server` or starts it through explicit breakaway, outside the connector's child-process Job; the service joins the same named Job when it starts, and it executes CUA requests. Pipes are distinguished by user, Windows session, and digest, and the connector verifies the server PID and the digest of its image file. [Packaged path](../scripts/verify-windows-cua-helper.ts) · [ASAR unpacking](../scripts/windows-asar-unpack.mjs) · [Path resolution](../../../packages/computer-use/cua-windows/src/native-build.ts) · [Service identity](../../../packages/computer-use/cua-windows/native/entry/SharedRuntime.cs) |
+| Helper exit | The provider releases the Agent connection and closes the connector's stdin, and when necessary terminates its process scope and waits for it to exit. The shared service belongs to the named Job above, not to the Host's execution Job. The kernel closes the handle held by the Host when the Host exits or is terminated; when the last handle closes, the kernel ends the service and releases its executable's file stream, even when the service is stuck in native cleanup. While the Host is running, a service with no connections exits after its idle countdown; `connectTimeoutMs` defaults to 600000 ms. Observe separately when the Host, the connector, and the service exit. [Connector cleanup](../../../packages/computer-use/cua-windows/src/native-runtime.ts) · [Service lifetime](../../../packages/computer-use/cua-windows/native/entry/NativeServer.cs) · [Job lifetime](../../../packages/computer-use/cua-windows/native/entry/SharedJob.cs) · [Provider configuration](../../../packages/computer-use/cua-windows/src/index.ts) |
 
-## 准备可还原的 A 安装
+## Prepare a restorable installation of A
 
-1. 使用已解锁、可还原的 Windows x64 VM、专用账户或获准用于测试的开发机。复用已有 Desktop 的账户时，先退出应用，保存可还原的安装目录、HKCU 安装和协议登记、快捷方式、Electron userData、DSH_HOME 与更新缓存。记录 Windows build、会话 ID、实际路径和更新渠道。测试结束后还原并核对原版本。[已安装升级测试惯例](README.zh.md#verification-installed)
-2. 取两个完整、签名有效的 Windows x64 NSIS 包，使用相同应用身份、测试发布者和渠道，且 Desktop 版本 B > A。分别在干净参考安装中记录 Desktop 版本、构建 ID、安装器 SHA-256 和正式 helper 的 SHA-256。将 A 和 B 的 helper 摘要分别记为 HA 和 HB。必须满足 HA ≠ HB。需要构造样本时可在 B 的签名前改变 helper 的程序集版本资源，再按正常流程打包，取最终随包交付的字节计算摘要。[Windows 打包](../packaging/README.zh.md) · [签名要求](../windows-signing/README.zh.md)
-3. 准备来宾私有 feed，例如绑定在来宾 `127.0.0.1` 的静态服务器，先提供 A，再切换到 B。按实际渠道提供元数据和真实 B 安装器，核对文件大小、SHA-512 和发布者校验；保留 HTTP 请求日志。若改写测试 A 的 `resources\app-update.yml`，在首次检查前完成并记录变更。两组均走普通更新流程。
-4. 在 A 启用内置 Computer Use，保持 `helperPath` 未设置。准备普通权限的测试窗口和一段可识别文字，建立标记 Session 并记录一项设置。完全关闭来宾后保存 A 快照；使用开发机时，退出 A，保存测试数据和缓存，每轮重新安装 A 并还原这份基线。若工作区启动时已出现 helper，记录自然空闲组，并单列在 A 关闭 CUA 的零进程对照。
+1. Use an unlocked, restorable Windows x64 VM, a dedicated account, or a development machine approved for testing. When you reuse an account that already has Desktop, exit the application first, and save a restorable copy of the installation directory, the HKCU installation and protocol registrations, shortcuts, Electron userData, DSH_HOME, and the update cache. Record the Windows build, session ID, actual paths, and update channel. Restore and verify the original version after the test. [Installed-upgrade test conventions](README.md#verification-installed)
+2. Take two complete Windows x64 NSIS packages with valid signatures, the same application identity, test publisher, and channel, and Desktop version B > A. In a clean reference installation of each, record the Desktop version, build ID, installer SHA-256, and SHA-256 of the installed helper. Call the helper digests of A and B HA and HB. HA ≠ HB is required. To construct a sample, change the assembly version resource of the helper before B is signed, package it through the normal process, and compute the digest from the bytes finally shipped in the package. [Windows packaging](../packaging/README.md) · [Signing requirements](../windows-signing/README.md)
+3. Prepare a feed private to the guest, such as a static server bound to `127.0.0.1` in the guest. Serve A first, then switch to B. Provide the metadata and real B installer for the actual channel, and verify the file size, SHA-512, and publisher check; keep the HTTP request log. If you edit `resources\app-update.yml` of the test A, do so and record the change before the first update check. Both groups use the ordinary update flow.
+4. In A, turn on the built-in Computer Use and leave `helperPath` unset. Prepare a test window with ordinary privileges and recognizable text, create a marker Session, and record one setting. Shut the guest down completely, then save the A snapshot. On a development machine, exit A, save the test data and cache, and before each run reinstall A and restore this baseline. If a helper already appears when the workspace starts, record a natural-idle group, and list the zero-process control with CUA off in A separately.
 
-## 启动采集后再打开 A
+## Start capturing before you open A
 
-每组使用安装目录外的新证据目录。在来宾中启动独立的 Process Monitor 采集，启用进程和文件系统事件，设置磁盘 backing file。先保留完整 PML，事后按 PID、路径和时间筛选。仅采 Desktop 子进程树会漏掉以显式 breakaway 启动的共享服务。记录工具时区，统一以 UTC 对齐事件。
+Use a new evidence directory outside the installation directory for each group. In the guest, start a separate Process Monitor capture with process and file-system events enabled and a backing file on disk. Keep the complete PML first, and filter by PID, path, and time afterward. Capturing only the Desktop process tree misses the shared service, which starts through explicit breakaway. Record the tool's time zone and align all events in UTC.
 
-在来宾 PowerShell 中将 `$desktopExe` 设为登记的 A 主程序绝对路径，`$caseDir` 设为本组证据目录绝对路径。用同一个 shell 启动 A，使每次主进程启动都有机会写入独立的 [update journal](../src/update-journal.ts)。先核对正式 helper 的起始哈希为 HA。
+In PowerShell in the guest, set `$desktopExe` to the absolute path of the registered A executable and `$caseDir` to the absolute path of this group's evidence directory. Start A from the same shell, so that every main-process start can write its own [update journal](../src/update-journal.ts). First confirm that the starting hash of the installed helper is HA.
 
 ```powershell
 $installRoot = Split-Path -Parent $desktopExe
@@ -42,7 +42,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath $diskHelper
 Start-Process -FilePath $desktopExe
 ```
 
-在**点击左下角前、最终确认前、B 启动后、首次 CUA 调用期间**分别保存以下快照。进程创建事件另行连续采集。每个 PID 首次出现时即保存其创建时间、路径、命令行 key 和路径对应的文件哈希；路径或哈希读取失败时记录原因。目录提升后同一路径可能已经指向新文件，旧 PID 的映像摘要不能用此时的磁盘哈希回填。
+Save the following snapshot at four points: **before the bottom-left click, before the final confirmation, after B starts, and during the first CUA call**. Capture process-creation events continuously and separately. When a PID first appears, save its creation time, path, command-line key, and the hash of the file at that path; when reading the path or hash fails, record why. After the directory is promoted, the same path may name a new file, so do not use the hash on disk at that time as the image digest of an older PID.
 
 ```powershell
 $observed = [DateTime]::UtcNow.ToString('o')
@@ -56,38 +56,38 @@ foreach ($helper in $helpers) {
 }
 ```
 
-## 从左下角执行 A → B
+## Run A → B from the bottom left
 
-| 时点 | 对照组 | CUA 活动组 |
+| Point | Control group | CUA activity group |
 | --- | --- | --- |
-| A 工作区就绪 | 确认 A 和 HA。保持 CUA 已启用，直到安装确认前均不调用，也不打开会主动探测 helper 的页面。 | 同样确认 A 和 HA。通过已安装 Desktop 的 CUA 授权并读取测试记事本，先取得标记文字。随后用一个有界的 `cua_run_code` 程序对已选窗口连续执行 `await win.getAccessibilityTree()`，保留工具记录。 |
-| 点击左下角 | 向两组提供同一个 B。待左下角出现可用更新，保存两种 helper 角色计数为零的快照，记录点击 UTC。 | 在读取进行时，由测试者点击同一更新项。点击前立即记录 A 的 `--serve` 和 `--shared-server` 两个 PID、各自的路径、key 及哈希。 |
-| 确认安装 | 在 ready 状态再次确认零进程并点击“安装并重启”。用连续进程轨迹检查两个快照间是否有短暂启动。 | 在最终确认前再次核对两个角色与工具调用，选择“停止任务并更新”。用 Session 调用时段和对应管道上的读写事件核对两个点击时段均有实际工作。若读取已结束或只在等授权，本轮记“时序未命中”，从 A 快照重做。 |
-| 安装交接 | 持续观察至 NSIS 退出、Desktop 自动重启和首次 CUA 完成。 | 另记 A 最后一笔读取何时完成或中断，A 的 Host、连接器和共享服务分别何时退出，共享服务是否在 Host 退出后、目录备份前结束，以及哪一个进程跨过了目录备份、提升或 B 启动。保留原始现场，期间不手工停止 helper 或补跑安装器。 |
+| A workspace ready | Confirm A and HA. Leave CUA on; until installation is confirmed, do not call it and do not open a page that probes the helper. | Confirm A and HA in the same way. Authorize CUA in the installed Desktop, read the test Notepad, and get the marker text first. Then use one bounded `cua_run_code` program to run `await win.getAccessibilityTree()` repeatedly on the selected window, and keep the tool record. |
+| Bottom-left click | Offer the same B to both groups. When the available update appears at the bottom left, save a snapshot that shows zero processes in both helper roles, and record the click time in UTC. | While reading is in progress, the tester clicks the same update item. Immediately before the click, record the two PIDs of A's `--serve` and `--shared-server`, with the path, key, and hash of each. |
+| Confirm installation | In the ready state, confirm zero processes again and click **Install and Restart**. Use the continuous process trace to check for a short-lived start between the two snapshots. | Before the final confirmation, check both roles and the tool call again, then select **Stop tasks and update**. Use the call periods in the Session and the read and write events on the matching pipe to confirm that real work was running at both clicks. If reading had finished or was only waiting for authorization, record this run as "timing missed" and repeat it from the A snapshot. |
+| Installation handoff | Keep observing until NSIS exits, Desktop restarts automatically, and the first CUA call completes. | Also record when A's last read finished or was interrupted; when A's Host, connector, and shared service each exited; whether the shared service ended after the Host exited and before the directory backup; and which process remained alive across the directory backup, the promotion, or the start of B. Keep the original state; do not stop the helper manually or run the installer again during this time. |
 
-收集两版按 PID 区分的 JSONL journal，包括 `download-requested`、目标版本和状态变化、`install-confirmed`、`quit-requested`、`started` 记录的 `version` 字段及 `workspace-ready` 或失败事件。若 B 由 Explorer 启动，在交互测试账户设置用户级 journal 目录并广播环境变更，测后还原。保留 feed 请求、UI 时间和错误详情。用 PML 的 Process Create 和 Process Exit 对齐旧 Desktop、Host、两个 helper、实际启动的 NSIS 及其 worker 的 PID、路径、命令行、时间和 Exit Status。也可在点击前启动独立观察程序，发现来自本轮 updater cache 的目标安装器时立即持有其进程句柄，等待退出并读取 ExitCode。若准备阶段已报错且没有安装器创建事件，记录“未启动”；若漏采，记录“未知”。
+Collect the JSONL journals of both versions by PID, including `download-requested`, the target version and state changes, `install-confirmed`, `quit-requested`, the `version` field recorded by `started`, and `workspace-ready` or failure events. If Explorer starts B, set a user-level journal directory in the interactive test account, broadcast the environment change, and restore it after the test. Keep the feed requests, UI times, and error details. Use Process Create and Process Exit in the PML to align the PID, path, command line, time, and Exit Status of the old Desktop, the Host, both helpers, and the NSIS process and its workers that actually started. You can also start a separate observer before the click that takes a process handle as soon as the target installer from this run's updater cache appears, waits for it to exit, and reads ExitCode. If preparation failed and no installer creation event exists, record "not started"; if the capture missed it, record "unknown".
 
-收集本轮在 `%LOCALAPPDATA%\<本包 updater cache>\installer-logs\` 生成的 `directory-failure-*.log`、`extract-failure-*.log`，以及 helper 旁的 `dsh-cua-windows.log`（如有）。将失败操作、源路径、目标、系统返回值与恢复结果对应到同一条时间线。要归因于 helper，需把被占用的具体文件或句柄关联到当时存活的 A 服务；只看到安装器退出码 2 或一次 sharing violation 不足以归因。
+Collect `directory-failure-*.log` and `extract-failure-*.log` written by this run under `%LOCALAPPDATA%\<updater cache of this package>\installer-logs\`, and `dsh-cua-windows.log` beside the helper when it exists. Place the failed operation, source path, target, system return value, and recovery result on the same timeline. To attribute a failure to the helper, connect the specific file or handle in use to an A service that was alive at that time; installer exit code 2 or one sharing violation alone is not enough.
 
-## 核对重启及第一次实际 CUA 调用
+## Check the restart and the first real CUA call
 
-1. 记录自动启动的 Desktop 新 PID、创建时间、正式映像路径、exe ProductVersion、关于面板版本及新 PID 的 journal 版本。检查 `workspace-ready`，打开标记 Session，核对设置。确认后 15 分钟仍未自动重启时，保留最后事件、实际等待时长和存活进程。手动启动的诊断结果单列。
-2. 在主动发起首次 CUA 前，对正式 `$diskHelper` 重新运行 `Get-FileHash` 并与 HB 比较。另行枚举本次 `.old-*`、`.new-*` 中的残留副本，记录各自路径、哈希和尚存的 A PID。
-3. 从重启后的 Desktop 发起第一次真实 CUA 读取，要求返回记事本的标记文字。从 B 进程启动起保留所有 helper 事件，覆盖提前探测或复用。用本次调用时间和带 runtime key 的命名管道连接、读写事件，找到实际处理该请求的 `--shared-server` PID。记录连接器及服务的完整映像路径、创建时间、启动时 SHA-256 和 key，逐项与正式 B 路径和 HB 核对。若 A、B 服务并存，分别列出；若失败，保留调用错误及最后一次成功关联的步骤。
-4. 若 A 服务仍在，观察到它退出，或到最后一个连接释放后超过配置的空闲超时加 60 秒，记录实际时长及路径。若 B 服务已处理首次请求，旧服务和目录残留单列。分别导出两组的 PML、筛选 CSV、journal、截图和 Session 证据后还原 VM。
+1. Record the new PID of the automatically started Desktop, its creation time, final image path, executable ProductVersion, the version in the About panel, and the journal version for the new PID. Check for `workspace-ready`, open the marker Session, and verify the setting. When there is no automatic restart within 15 minutes of confirmation, keep the last event, the actual waiting time, and the processes still alive. List diagnosis after a manual start separately.
+2. Before you start the first CUA call, run `Get-FileHash` on the installed `$diskHelper` again and compare it with HB. Separately list the copies that this run left in `.old-*` and `.new-*`, with the path and hash of each and any A PID still alive.
+3. From the restarted Desktop, make the first real CUA read and require it to return the marker text in Notepad. Keep every helper event from the start of the B process, to cover early probing or reuse. Use the time of this call and the connection, read, and write events of the named pipe that carries the runtime key to find the PID of the `--shared-server` that actually served the request. Record the complete image path, creation time, SHA-256 at start, and key of the connector and the service, and compare each with the final B path and HB. If A and B services coexist, list them separately. On failure, keep the call error and the last step that was connected successfully.
+4. If an A service is still present, observe until it exits, or until 60 seconds past the configured idle timeout after its last connection was released; record the actual time and path. If a B service already served the first request, list the old service and leftover directories separately. Export the PML, filtered CSV, journals, screenshots, and Session evidence of both groups, then restore the VM.
 
-## 依据证据判定
+## Decide from the evidence
 
-| 判定 | 证据 |
+| Verdict | Evidence |
 | --- | --- |
-| 更新失败 | Host 准备阶段明确拒绝交接，或安装器报错且 B 未成功安装。记录首个失败步骤、退出结果、正式目录与回滚状态。若 B 已落盘但未自动重启或工作区无法启动，单列“安装已完成，重启或启动失败”。 |
-| 部分更新 | 新 Desktop 已确认为 B，但正式 helper 缺失、为 HA 或其他非预期摘要；或磁盘为 HB，首次请求却关联到旧路径或 A 服务。若路径和摘要均为 B、CUA 本身报错，记“B 已替换，CUA 功能失败”。 |
-| 完整更新 | 实际安装器退出 0，自动重启到 B 且工作区可用，正式 helper 为 HB，首次真实读取成功并关联到来自 B 路径、哈希和 key 均为 HB 的连接器和服务。另报空闲 A 服务或目录残留。 |
-| 证据不足 | HA/HB 无法区分、关键时点无真实 CUA、安装器退出漏采、无法关联服务 PID 或证据互相冲突。保留已确认的分项，其余填未知。 |
+| Update failed | The Host explicitly refused the handoff during preparation, or the installer reported an error and B was not installed. Record the first failed step, the exit result, the final directory, and the rollback state. When B is on disk but did not restart automatically or its workspace cannot start, list it separately as "installed, but restart or start failed". |
+| Partial update | The new Desktop is confirmed to be B, but the installed helper is missing, is HA, or has another unexpected digest; or HB is on disk but the first request was served from the old path or by an A service. When the path and digest are both from B and CUA itself reports an error, record "B replaced, CUA failed". |
+| Complete update | The actual installer exited with 0, Desktop restarted into B automatically with a usable workspace, the installed helper is HB, and the first real read succeeded and is connected to a connector and service whose path, hash, and key all come from B and HB. Report an idle A service or leftover directories separately. |
+| Insufficient evidence | HA and HB cannot be distinguished, there was no real CUA work at a key point, the installer exit was missed, the service PID cannot be connected, or the evidence conflicts. Keep the items that are confirmed and mark the rest unknown. |
 
-只有对照成功且活动组命中两个观测时点，才比较两组差异。
+Compare the two groups only when the control succeeded and the activity group hit both observation points.
 
 <a id="old-helper-control"></a>
-## 失败对照：A 的 helper 不含 Job 生命周期
+## Failure control: A's helper without the Job lifetime
 
-Windows 11 x64 build 26300 上，在临时安装目录使用生产 NSIS 目录替换代码和两份哈希不同的真实 helper，其中 A 的 helper 不含 Job 生命周期。活动组先用 A 读取测试窗口的标记文字，关闭 Agent 连接与连接器，再确认共享服务仍存活。备份目录连续十次返回 Windows 错误 5，安装器退出码为 2，磁盘保留 A。helper 未启动的对照组备份和提升成功。本实验由测试程序启动连接器。
+This ran on Windows 11 x64 build 26300, in a temporary installation directory, with the production NSIS directory-replacement code and two real helpers with different hashes, where A's helper lacked the Job lifetime. The activity group first used A to read the marker text in the test window, closed the Agent connection and the connector, and then confirmed that the shared service was still alive. Backing up the directory returned Windows error 5 ten times in a row, the installer exited with code 2, and A remained on disk. In the control group, where the helper had not started, backup and promotion succeeded. In this experiment the test program started the connector.

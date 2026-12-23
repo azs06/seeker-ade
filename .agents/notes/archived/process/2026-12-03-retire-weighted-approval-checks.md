@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-03-retire-weighted-approval-checks.zh.md)
-
 ## Problem
 
 The [machine-review pilot](2026-11-18-weighted-approval-as-review.md) kept the commit status until a required team review could enforce the two-point policy. With the team requirement in force, publishing the score as a commit status and a check run reports the same decision in Checks and makes waiting for reviewers look like unfinished CI.

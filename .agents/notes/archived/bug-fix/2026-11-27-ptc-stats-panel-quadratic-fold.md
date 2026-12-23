@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-11-27-ptc-stats-panel-quadratic-fold.zh.md)
-
 ## Problem
 
 The Statistics view folds every Session window into one node per step and one node per Code-Mode root call. A single PTC `run_code` call can dispatch tens of thousands of nested subcalls, and the [fold](../../../../packages/experimental/client-ui-stats/src/client/stats-fold.ts) copied the two collections that grow with that count on every event: `starts` in `tool/ptc-dispatch-start`, and `calls` in `tool/ptc-dispatch`. One root call with n subcalls therefore cost O(n²) shallow copies, and the fold alone took seconds before the panel could render.

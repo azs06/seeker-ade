@@ -3,8 +3,6 @@
 Status: implemented
 Archived: 2026-12-13
 
-English | [中文](2026-12-09-cua-animations-animator-process.zh.md)
-
 ## Problem
 
 Computer Use shows a border around each operated window and a virtual pointer that plays an operation before its input is posted. Drawing both inside the two native helpers put Metal, Direct3D 12, overlay windows and animation curves into the processes that hold the Accessibility grant, release held input and serve consent. Every change to an animation was a change to a helper, which on macOS is a signed and notarized application, and a different animation could only ship as another helper.
