@@ -1,0 +1,6 @@
+/* Inherits the headline's type. A line that wraps on a narrow home breaks into
+   centered lines of similar length. */
+.greeting {
+  text-align: center;
+  text-wrap: balance;
+}
