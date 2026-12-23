@@ -5,11 +5,14 @@
  */
 import type { AvailableCommand } from '@agentclientprotocol/sdk'
 import type { AcpConnection } from './connection.ts'
-import { explicitChoices, type AgentOptions, type ConfiguredChoices } from './options.ts'
+import { AGENT_MODEL } from './card.ts'
+import { explicitChoices, type AgentOptions, type ConfiguredChoices, type ModelSettings } from './options.ts'
 
 /** Known offer of one agent. */
 export interface AgentOffer {
   readonly options: AgentOptions
+  /** Efforts and Ultracode of each model that a session has used, in the order of first use. */
+  readonly models: ReadonlyMap<string, ModelSettings>
   /** The agent's own model and effort in its latest new session. */
   readonly configured: ConfiguredChoices
   readonly images: boolean
@@ -31,8 +34,23 @@ export interface AgentCatalogOptions {
 }
 
 /** The fields selectors show; choices a person made in one session are left out. */
-function selectable({ options, configured, images }: AgentOffer): string {
-  return JSON.stringify([explicitChoices(options.model), explicitChoices(options.effort), configured, images])
+function selectable({ options, models, configured, images }: AgentOffer): string {
+  const settings = [...models].map(([model, { effort, ultracode }]) => [model, explicitChoices(effort), ultracode !== undefined])
+  return JSON.stringify([explicitChoices(options.model), settings, configured, images])
+}
+
+/**
+ * Read what one model of an agent accepts. An agent reports this only for the
+ * model in use, so a model without a session yet is given the first known efforts.
+ * @param offer - the agent's offer, when it is known.
+ * @param model - id of the listed model.
+ * @returns the model's settings.
+ */
+export function modelSettings(offer: AgentOffer | undefined, model: string): ModelSettings {
+  if (offer === undefined) return {}
+  const { models, configured } = offer
+  const used = model === AGENT_MODEL ? configured.model : model
+  return models.get(used ?? AGENT_MODEL) ?? [...models.values()].find(settings => settings.effort !== undefined) ?? {}
 }
 
 /** Offers keyed by provider. */
@@ -62,7 +80,11 @@ export class AgentCatalog {
     const previous = this.offers.get(provider)
     const commands = connection.commands.length > 0 ? connection.commands : previous?.commands ?? []
     const configured = connection.configured ?? previous?.configured ?? {}
-    const offer: AgentOffer = { options: connection.options, configured, images: connection.images, commands }
+    const { options } = connection
+    const { effort, ultracode } = options
+    const settings = { ...effort === undefined ? {} : { effort }, ...ultracode === undefined ? {} : { ultracode } }
+    const models = new Map(previous?.models).set(options.model?.current ?? AGENT_MODEL, settings)
+    const offer: AgentOffer = { options, models, configured, images: connection.images, commands }
     this.offers.set(provider, offer)
     if (previous === undefined || selectable(previous) !== selectable(offer)
       || JSON.stringify(previous.commands) !== JSON.stringify(commands)) this.options.onChange(provider)

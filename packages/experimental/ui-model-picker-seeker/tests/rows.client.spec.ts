@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentLetters, listRows, modelKey, offeredEfforts, type AgentGroup } from '../src/client/rows.ts'
+import { agentLetters, listRows, modelKey, effortMenu, type AgentGroup } from '../src/client/rows.ts'
 
 function group(id: string, name: string, models: readonly string[]): AgentGroup {
   return { id, name, models: models.map(model => ({ id: model, name: model })) }
@@ -41,11 +41,18 @@ describe('agentLetters', () => {
   })
 })
 
-describe('offeredEfforts', () => {
+describe('effortMenu', () => {
   const efforts = [{ id: 'off', name: 'Off' }, { id: 'high', name: 'High' }]
   it('leaves out off on DeepSeek routes unless it is the default', () => {
-    expect(offeredEfforts('claude-code', { efforts })).toEqual(efforts)
-    expect(offeredEfforts('deepseek-official', { efforts })).toEqual([efforts[1]])
-    expect(offeredEfforts('deepseek-account', { efforts, defaultEffort: 'off' })).toEqual(efforts)
+    expect(effortMenu('claude-code', { efforts }).efforts).toEqual(efforts)
+    expect(effortMenu('deepseek-official', { efforts }).efforts).toEqual([efforts[1]])
+    expect(effortMenu('deepseek-account', { efforts, defaultEffort: 'off' }).efforts).toEqual(efforts)
+  })
+
+  it('takes the Ultracode entries together as one switch', () => {
+    const plain = [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }]
+    const listed = [...plain, ...['default', 'low', 'high'].map(id => ({ id: `${id}+ultracode`, name: id }))]
+    expect(effortMenu('claude-code', { efforts: plain })).toEqual({ efforts: plain, ultracode: false })
+    expect(effortMenu('claude-code', { efforts: listed })).toEqual({ efforts: plain, ultracode: true })
   })
 })

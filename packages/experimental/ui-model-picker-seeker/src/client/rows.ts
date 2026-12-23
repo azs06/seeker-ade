@@ -1,5 +1,6 @@
 /** Which models the picker lists, and the letters that stand for an agent. */
 import type { ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client'
+import { readEffort } from '@deepseek-ai/dsh-llm-acp/ultracode'
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 
 /** Models listed before the person asks for more. */
@@ -77,14 +78,27 @@ export function agentLetters(name: string): string {
   return initial.toUpperCase() + (second === undefined ? next : Array.from(second).slice(0, 1).join('').toUpperCase())
 }
 
+/** What the reasoning column offers for one model. */
+export interface EffortMenu {
+  /** Efforts in catalog order. */
+  readonly efforts: Reasoning['efforts']
+  /** Whether the model offers Ultracode. */
+  readonly ultracode: boolean
+}
+
 /**
- * List the efforts to offer for a model. DeepSeek's own routes give poor
- * results with thinking disabled, so `off` is offered there only as the default.
+ * Read a model's efforts, with the entries that combine an effort with Ultracode taken together as one switch.
+ * DeepSeek's own routes give poor results with thinking disabled, so `off` is offered there only as the default.
  * @param agent - provider id.
  * @param reasoning - the model's efforts.
- * @returns the efforts in catalog order.
+ * @returns the efforts and whether Ultracode can be switched.
  */
-export function offeredEfforts(agent: string, reasoning: Reasoning): Reasoning['efforts'] {
-  if (agent !== 'deepseek-account' && agent !== 'deepseek-official') return reasoning.efforts
-  return reasoning.efforts.filter(effort => effort.id !== 'off' || effort.id === reasoning.defaultEffort)
+export function effortMenu(agent: string, reasoning: Reasoning): EffortMenu {
+  const ultracode = reasoning.efforts.some(effort => readEffort(effort.id).ultracode)
+  const ownRoute = agent === 'deepseek-account' || agent === 'deepseek-official'
+  const efforts = reasoning.efforts.filter(({ id }) => {
+    if (ultracode) return !readEffort(id).ultracode
+    return !ownRoute || id !== 'off' || id === reasoning.defaultEffort
+  })
+  return { efforts, ultracode }
 }

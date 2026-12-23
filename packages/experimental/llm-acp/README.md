@@ -90,7 +90,8 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 
 - **One agent process per Session and route.** The first message in a Session starts the agent in the Session's working directory and opens one ACP session; later messages continue it. Disposing the Harness agent or unloading the plugin stops the process.
 - **Tool cards.** Each tool call the agent reports becomes an `agent_tool` call in the Session log. The card shows a command with its output and exit code, a file change as a diff, a plan as a checklist, and other results as text. A running subagent appears as a reasoning line first, because its nested calls are recorded before it finishes.
-- **Model and effort.** The picker lists the entry `agent`, which keeps the agent's own configured model, followed by the models the agent offers. Once the agent reports its configured model, the entry carries that model's name, such as **Opus 5.6**, with a **Default** badge in the list, and the composer shows the name with the configured effort. An agent that does not name the model keeps its own name there, and an effort it does not report reads **Default**. Efforts come from the agent's current model. The first listing starts each agent once in the background, in the system's temporary directory; an agent that cannot start a session, for example because it is not signed in, keeps only the entry `agent`.
+- **Model and effort.** The picker lists the entry `agent`, which keeps the agent's own configured model, followed by the models the agent offers. Once the agent reports its configured model, the entry carries that model's name, such as **Opus 5.6**, with a **Default** badge in the list, and the composer shows the name with the configured effort. An agent that does not name the model keeps its own name there, and an effort it does not report reads **Default**. An effort list belongs to one model, and an agent reports it once that model is in use; until then, the picker shows the efforts of the first model that reported any. The first listing starts each agent once in the background, in the system's temporary directory; an agent that cannot start a session, for example because it is not signed in, keeps only the entry `agent`.
+- **Ultracode.** Claude Code has an Ultracode setting that makes it work in multi-agent workflows by default, which uses more tokens. For a model that offers it, every effort is listed a second time in combination with Ultracode, such as **High · Ultracode**; the [Seeker ADE picker](../ui-model-picker-seeker/README.md) shows these entries as one switch. The choice is part of the Session's reasoning effort, so it is stored and logged with it. Without that choice the adapter turns Ultracode off, even when Claude Code's own settings turn it on, so the picker always shows whether it runs. Whether Claude Code offers it depends on the model, the plan, and its own workflow settings.
 - **Slash commands.** `/mode` lists the agent's modes, such as planning, and `/mode <name>` selects one. The agent's own commands, such as `/review`, appear in the command menu of its Sessions. A command whose name contains characters other than lowercase letters, digits, `-`, and `_` is not listed.
 - **Images.** An agent that accepts images receives them. For other agents, the prompt names the image as unavailable.
 - **Steering.** A message sent while the agent works is delivered as the next prompt within the same turn.
@@ -121,7 +122,8 @@ Failed turns are never retried: the route's retry policy allows no retries becau
 | [`src/adapter.ts`](src/adapter.ts) | The `LlmAdapter`: per-Session connections, resume, permission policy, and model choices |
 | [`src/connection.ts`](src/connection.ts) | One agent process: spawn through `ctx.subprocess`, ACP handshake, options, cancellation, and EOF-then-terminate disposal |
 | [`src/catalog.ts`](src/catalog.ts) | Models, efforts, modes, and commands per route, and the background listing |
-| [`src/options.ts`](src/options.ts) | Reads the ACP model, effort, and mode selections |
+| [`src/options.ts`](src/options.ts) | Reads the ACP model, effort, mode, and Ultracode selections, and lists a model's efforts |
+| [`src/ultracode.ts`](src/ultracode.ts) | Effort ids that combine an effort with Ultracode, shared with the picker |
 | [`src/turn.ts`](src/turn.ts) | One remote prompt divided into Harness steps |
 | [`src/activity.ts`](src/activity.ts) | Merges the updates of one remote tool call or plan |
 | [`src/tool.ts`](src/tool.ts) | The `agent_tool` tool, offered only to Agents on these routes |
@@ -210,7 +212,7 @@ Calls append to the history. Selecting a Harness model removes `agent_tool` from
 - **pi can be asked but cannot ask**: its adapter accepts no tool servers.
 - **Images only**: files and other attachments are not forwarded; mention a path instead, and the agent reads it.
 - **Configured choices of the latest new session**: a project whose agent settings choose another model or effort changes the name and effort shown for the entry `agent` in every Session.
-- **Efforts of the current model**: the picker shows the efforts the agent reported for its current model; an effort that the chosen model does not accept is ignored.
+- **Efforts of an unused model are a guess**: until a model has been used, the picker offers it the efforts and Ultracode of another model of the same agent. A choice the model does not accept is left out of the request and logged as a warning.
 - **`/mode` is not stored**: after a restart, the agent starts in its own default mode.
 - **No context reading**: the agent's token and context usage is not shown.
 - **Flat subagents**: calls a subagent makes appear beside its card, not inside it.

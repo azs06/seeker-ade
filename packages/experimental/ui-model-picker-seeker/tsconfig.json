@@ -43,6 +43,9 @@
     },
     {
       "path": "../../util/text-search"
+    },
+    {
+      "path": "../llm-acp/tsconfig.client.json"
     }
   ]
 }

@@ -303,6 +303,26 @@
   color: var(--dsw-alias-label-secondary);
 }
 
+.ultracode {
+  flex: none;
+  padding: 8px 12px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.ultracodeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ultracodeHint {
+  margin: 4px 0 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
 .name {
   min-width: 0;
   overflow: hidden;
@@ -410,5 +430,20 @@
 
   .effort {
     width: auto;
+  }
+}
+
+/* A short stacked picker takes the window's height, and leaves the Ultracode description to screen readers, to keep models in view. */
+@media (max-width: 640px) and (max-height: 480px) {
+  .picker {
+    height: calc(100dvh - 24px);
+  }
+
+  .ultracodeHint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

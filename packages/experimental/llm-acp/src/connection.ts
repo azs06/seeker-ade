@@ -246,7 +246,7 @@ export class AcpConnection {
 
   /**
    * Choose one setting for later prompts.
-   * @param setting - model, effort, or mode.
+   * @param setting - the setting to change.
    * @param value - a value the agent offers, or `undefined` to return to the agent's own value.
    * @returns `false` when the agent does not offer the value.
    */

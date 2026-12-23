@@ -12,6 +12,7 @@ export const en = {
   'favorite.remove': 'Remove {model} from favorites',
   'models.more': 'Show more',
   'reasoning': 'Reasoning',
+  'ultracode.description': 'Works in multi-agent workflows by default. Uses more tokens.',
 } satisfies Record<string, string>
 
 /** Picker dictionary keys. */
@@ -26,6 +27,7 @@ export const zh = {
   'favorite.remove': '取消收藏 {model}',
   'models.more': '显示更多',
   'reasoning': '推理等级',
+  'ultracode.description': '默认以多智能体工作流处理任务，会消耗更多 token。',
 } satisfies Record<PickerKey, string>
 
 /** Japanese dictionary. */
@@ -37,6 +39,7 @@ export const ja = {
   'favorite.remove': '{model} をお気に入りから削除',
   'models.more': 'さらに表示',
   'reasoning': '推論強度',
+  'ultracode.description': '通常の作業を複数エージェントのワークフローで進めます。トークンの使用量が増えます。',
 } satisfies Record<PickerKey, string>
 
 /** Spanish dictionary. */
@@ -48,6 +51,7 @@ export const es = {
   'favorite.remove': 'Quitar {model} de favoritos',
   'models.more': 'Mostrar más',
   'reasoning': 'Razonamiento',
+  'ultracode.description': 'Trabaja por defecto con flujos de varios agentes. Consume más tokens.',
 } satisfies Record<PickerKey, string>
 
 /** French dictionary. */
@@ -59,6 +63,7 @@ export const fr = {
   'favorite.remove': 'Retirer {model} des favoris',
   'models.more': 'Afficher plus',
   'reasoning': 'Raisonnement',
+  'ultracode.description': 'Travaille par défaut avec des workflows à plusieurs agents. Utilise plus de tokens.',
 } satisfies Record<PickerKey, string>
 
 /** German dictionary. */
@@ -70,6 +75,7 @@ export const de = {
   'favorite.remove': '{model} aus Favoriten entfernen',
   'models.more': 'Mehr anzeigen',
   'reasoning': 'Denkaufwand',
+  'ultracode.description': 'Arbeitet standardmäßig mit Workflows aus mehreren Agenten. Verbraucht mehr Tokens.',
 } satisfies Record<PickerKey, string>
 
 /** Russian dictionary. */
@@ -81,6 +87,7 @@ export const ru = {
   'favorite.remove': 'Удалить {model} из избранного',
   'models.more': 'Показать ещё',
   'reasoning': 'Рассуждение',
+  'ultracode.description': 'По умолчанию работает через сценарии с несколькими агентами. Расходует больше токенов.',
 } satisfies Record<PickerKey, string>
 
 /** Portuguese dictionary. */
@@ -92,4 +99,5 @@ export const pt = {
   'favorite.remove': 'Remover {model} dos favoritos',
   'models.more': 'Mostrar mais',
   'reasoning': 'Raciocínio',
+  'ultracode.description': 'Trabalha por padrão com fluxos de vários agentes. Usa mais tokens.',
 } satisfies Record<PickerKey, string>

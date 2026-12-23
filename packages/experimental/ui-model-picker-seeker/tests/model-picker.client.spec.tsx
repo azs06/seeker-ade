@@ -286,6 +286,68 @@ describe('selection', () => {
   })
 })
 
+describe('Ultracode', () => {
+  const both = [...efforts, { id: 'default+ultracode', name: 'Ultracode' }, ...efforts.map(({ id, name }) => ({ id: `${id}+ultracode`, name: `${name} · Ultracode` }))]
+  const offering: ModelDirectoryState['groups'] = [{ id: 'claude-code', name: 'Claude Code', models: [
+    { id: 'agent', name: 'Opus', reasoning: { efforts: both } }, { id: 'haiku', name: 'Haiku', reasoning: { efforts } },
+  ] }]
+  const toggle = () => screen.getByRole('switch', { name: 'Ultracode' })
+
+  it('switches on and off with the chosen effort and keeps the picker open', async () => {
+    const { select } = setup({ groups: offering })
+    open()
+    expect(within(screen.getByRole('radiogroup', { name: 'Reasoning' })).getAllByRole('radio').map(item => item.textContent)).toEqual(['Default', 'Low', 'Medium', 'High'])
+    expect(toggle().getAttribute('aria-checked')).toBe('false')
+    await click(toggle())
+    expect(select).toHaveBeenLastCalledWith({ provider: 'claude-code', model: 'agent', reasoningEffort: 'high+ultracode' })
+    expect(toggle().getAttribute('aria-checked')).toBe('true')
+    expect(effort(/High/u).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('button', { expanded: true }).textContent).toBe('OpusHigh · Ultracode')
+    await click(toggle())
+    expect(select).toHaveBeenLastCalledWith({ provider: 'claude-code', model: 'agent', reasoningEffort: 'high' })
+  })
+
+  it('stays on when another effort is chosen, and is named alone with the agent\'s own effort', async () => {
+    const { select } = setup({ groups: offering, current: { provider: 'claude-code', model: 'agent', reasoningEffort: 'high+ultracode' } })
+    open()
+    await click(effort(/Default/u))
+    expect(select).toHaveBeenLastCalledWith({ provider: 'claude-code', model: 'agent', reasoningEffort: 'default+ultracode' })
+    expect(trigger().textContent).toBe('OpusUltracode')
+    open()
+    await click(toggle())
+    expect(select).toHaveBeenLastCalledWith({ provider: 'claude-code', model: 'agent' })
+  })
+
+  it('is absent for a model that does not offer it', () => {
+    setup({ groups: offering, current: { provider: 'claude-code', model: 'haiku' } })
+    open()
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  it('is dropped with the next choice when the model turns out not to offer it', async () => {
+    const { select } = setup({ groups: offering, current: { provider: 'claude-code', model: 'haiku', reasoningEffort: 'high+ultracode' } })
+    expect(trigger().textContent).toBe('HaikuHigh')
+    open()
+    await click(effort(/Low/u))
+    expect(select).toHaveBeenLastCalledWith({ provider: 'claude-code', model: 'haiku', reasoningEffort: 'low' })
+  })
+
+  it('never shows the combined id of a model without efforts', () => {
+    const { directory } = setup({ current: { provider: 'claude-code', model: 'haiku', reasoningEffort: 'high+ultracode' }, retainedEffort: 'high+ultracode' })
+    expect(trigger().textContent).toBe('Haikuhigh')
+    act(() => { directory.update((state) => { state.retainedEffort = 'default+ultracode' }) })
+    expect(trigger().textContent).toBe('Haiku')
+  })
+
+  it('is reached with the arrows after the efforts', () => {
+    setup({ groups: offering })
+    open()
+    effort(/High/u).focus()
+    press(effort(/High/u), 'ArrowDown')
+    expect(document.activeElement).toBe(toggle())
+  })
+})
+
 describe('keyboard and pointer', () => {
   it('moves through models with the arrows and selects with Enter', async () => {
     const { select } = setup()

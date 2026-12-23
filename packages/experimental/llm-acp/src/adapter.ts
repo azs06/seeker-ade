@@ -11,8 +11,8 @@ import type {} from '@deepseek-ai/dsh-attachment'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { LlmAdapter, LlmError, offloadedImageText, resolveRetryPolicy, textOnlyImageText } from '@deepseek-ai/dsh-llm'
 import type {
-  GenerateOptions, ImageBlock, LlmModelBadge, LlmModelInfo, LlmProviderInfo, LlmResolvedModelInfo, PreparedAdapterCall, ReasoningEffortId,
-  RequestMessage, ResolvedRetryPolicy, StreamChunk, ToolCallId,
+  GenerateOptions, ImageBlock, LlmModelBadge, LlmModelInfo, LlmProviderInfo, LlmReasoningEffortInfo, LlmResolvedModelInfo,
+  PreparedAdapterCall, ReasoningEffortId, RequestMessage, ResolvedRetryPolicy, StreamChunk, ToolCallId,
 } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
 import type {} from '@deepseek-ai/dsh-subprocess'
@@ -20,16 +20,17 @@ import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type { RemotePlan, RemoteToolCall } from './activity.ts'
 import { AGENT_MODEL, AGENT_TOOL, field } from './card.ts'
-import { AgentCatalog, type AgentOffer } from './catalog.ts'
+import { AgentCatalog, modelSettings, type AgentOffer } from './catalog.ts'
 import { AcpConnection, type AcpConnectionSpec } from './connection.ts'
 import type { AgentRoute, Config } from './index.ts'
-import { configuredModelName, explicitChoices } from './options.ts'
+import { configuredModelName, effortChoices, explicitChoices, ULTRACODE_OFF, ULTRACODE_ON, withUltracode, type AgentChoice } from './options.ts'
 import { describeRoster, type RosterAgent, type Teammate } from './roster.ts'
 import { planPrompt, toAcpPrompt, transcriptOf } from './translate.ts'
 import { AgentTeam } from './team.ts'
 import { teamCall } from './team-call.ts'
 import { TeamServer } from './team-server.ts'
 import { assertIdle, RemoteTurn } from './turn.ts'
+import { readEffort } from './ultracode.ts'
 
 /**
  * A failed agent turn is never re-sent: the agent may already have acted on
@@ -43,6 +44,11 @@ function selectOption(request: RequestPermissionRequest, kinds: readonly string[
   return option === undefined
     ? { outcome: { outcome: 'cancelled' } }
     : { outcome: { outcome: 'selected', optionId: option.optionId } }
+}
+
+/** Convert one effort to the catalog's form. */
+function brandEffort({ id, name, description }: AgentChoice): LlmReasoningEffortInfo {
+  return { id: brandString<ReasoningEffortId>(id), name, ...description === undefined ? {} : { description } }
 }
 
 /** Marks the entry that keeps the agent's own model. */
@@ -164,11 +170,7 @@ export class AcpAgentAdapter extends LlmAdapter {
     if (model !== AGENT_MODEL && choice === undefined && (offer !== undefined || !this.config.discoverModels)) {
       throw new LlmError(`${this.route(provider).name} does not offer model "${model}"`, 'INVALID_REQUEST')
     }
-    const efforts = explicitChoices(offer?.options.effort).map(effort => ({
-      id: brandString<ReasoningEffortId>(effort.id),
-      name: effort.name,
-      ...effort.description === undefined ? {} : { description: effort.description },
-    }))
+    const efforts = effortChoices(modelSettings(offer, model)).map(brandEffort)
     // Another model may start with another effort, which the agent reports only once that model is in use.
     const own = model === AGENT_MODEL ? efforts.find(effort => effort.id === offer?.configured.effort) : undefined
     const reasoning = { efforts, ...own === undefined ? {} : { defaultEffort: own.id } }
@@ -182,10 +184,18 @@ export class AcpAgentAdapter extends LlmAdapter {
     }
   }
 
-  /** Wait for the agent's efforts, so a stored effort is checked against the real list. */
+  /**
+   * Wait for the agent's efforts, so a stored effort is checked against the real list.
+   * Any effort the agent offers for some model passes here, with or without Ultracode: the
+   * agent reports what this model accepts only once it is in use, and the turn then leaves out the rest.
+   */
   override async prepareCall(provider: string, model: string, signal?: AbortSignal): Promise<PreparedAdapterCall> {
     await this.settleCatalog(provider, signal)
-    return super.prepareCall(provider, model, signal)
+    const call = await super.prepareCall(provider, model, signal)
+    const known = [...this.catalog.get(provider)?.models.values() ?? []].flatMap(settings => explicitChoices(settings.effort))
+    if (known.length === 0) return call
+    const efforts = withUltracode([...new Map(known.map(effort => [effort.id, effort])).values()]).map(brandEffort)
+    return { ...call, model: { ...call.model, reasoning: { ...call.model.reasoning, efforts } } }
   }
 
   override async * stream(options: GenerateOptions<string>): AsyncIterable<StreamChunk> {
@@ -245,21 +255,26 @@ export class AcpAgentAdapter extends LlmAdapter {
     return turn
   }
 
-  /** Apply the Session's model, then the effort and mode that model accepts. */
+  /** Apply the Session's model, then the effort, Ultracode, and mode that model accepts. */
   private async applyChoices(
     route: AgentRoute, sessionId: string, connection: AcpConnection, options: GenerateOptions<string>,
   ): Promise<void> {
     const own = options.model === AGENT_MODEL
     const configured = this.catalog.get(route.provider)?.configured
+    const { effort, ultracode } = readEffort(options.reasoningEffort)
     // A restored session still has the person's earlier choices, so the agent's own ones are named explicitly.
     const restore = connection.resumed ? configured : undefined
     if (!await connection.select('model', own ? restore?.model : options.model) && !own) {
       throw new LlmError(`${route.name} does not offer model "${options.model}"`, 'INVALID_REQUEST')
     }
     // The agent's own effort may differ in this directory, so a new session keeps it.
-    const keeps = own && !connection.resumed && options.reasoningEffort === configured?.effort
-    if (!await connection.select('effort', keeps ? undefined : options.reasoningEffort ?? restore?.effort)) {
-      this.ctx.logger.warn('llm-acp: %s keeps its own effort because model %s does not accept %s', route.name, options.model, options.reasoningEffort)
+    const keeps = own && !connection.resumed && effort === configured?.effort
+    if (!await connection.select('effort', keeps ? undefined : effort ?? restore?.effort)) {
+      this.ctx.logger.warn('llm-acp: %s keeps its own effort because model %s does not accept %s', route.name, options.model, effort)
+    }
+    // Ultracode uses more tokens, so it runs only by the person's choice here, whatever the agent's own settings say.
+    if (!await connection.select('ultracode', ultracode ? ULTRACODE_ON : ULTRACODE_OFF) && ultracode) {
+      this.ctx.logger.warn('llm-acp: %s runs model %s without Ultracode, which the model does not offer', route.name, options.model)
     }
     const mode = this.modes.get(this.keyOf(route.provider, sessionId))
     if (mode !== undefined && !await connection.select('mode', mode)) {

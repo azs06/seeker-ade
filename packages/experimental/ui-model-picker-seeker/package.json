@@ -59,6 +59,7 @@
     "@deepseek-ai/dsh-client-ui-responsive": "workspace:*",
     "@deepseek-ai/dsh-client-ui-session": "workspace:*",
     "@deepseek-ai/dsh-client-ui-slots": "workspace:*",
+    "@deepseek-ai/dsh-llm-acp": "workspace:*",
     "@deepseek-ai/dsh-session": "workspace:*",
     "@deepseek-ai/dsh-util-text-search": "workspace:*",
     "@testing-library/react": "^16.3.3",

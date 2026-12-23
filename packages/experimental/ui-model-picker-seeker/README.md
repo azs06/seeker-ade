@@ -28,6 +28,7 @@ Start the Web UI with the ADE overlay. The composer button shows the agent's log
 - **Agents** are on the left, below a star that opens the favorites. Claude Code, Codex, Gemini CLI, pi, opencode, and DeepSeek are shown by their logos, and any other agent by two letters of its name. The name is in the tooltip and above the agent's models.
 - **Models** of the selected agent are in the middle. An agent with more than seven models lists its first six and **Show more**; the complete list appears at once when the model in use would be left out. Typing in the search field searches the models of every agent.
 - **Reasoning** lists the efforts of the model in use and marks its default.
+- **Ultracode** is a switch below the efforts, shown for a Claude Code model that offers it. Until a model has been used, the switch follows the [agent's other models](../llm-acp/README.md#known-limitations-and-deferred-work). Off means off, whatever Claude Code's own settings say. It makes the agent work in multi-agent workflows by default, which uses more tokens. It applies from the next message, is saved with the Session, and stays on when another effort is chosen; choosing another model turns it off.
 
 Choosing a model applies it with its default effort and leaves the picker open to choose another effort, unless the model has none. Choosing an effort, or the entry already in use, closes the picker.
 
@@ -52,7 +53,7 @@ To use the shared model menu instead, set `disabled: true` on the row `ui-model-
 
 The plugin registers `conversation.input.model` at priority `-1`. The slot renders its lowest-priority entry, so the picker covers the shared menu, which is registered at `0` and returns when this plugin stops. Loading, selection, and errors go through `ctx.modelDirectories`, the same directory that `/model` uses. Copy that both controls need comes from the shared `model` dictionary; the rest is in this package's `ui-model-picker-seeker` dictionary.
 
-[`src/client/rows.ts`](src/client/rows.ts) decides which models and efforts are listed, [`src/client/favorites.ts`](src/client/favorites.ts) stores the favorites, [`src/client/agent-logos.tsx`](src/client/agent-logos.tsx) draws the logos, and [`src/client/ModelPicker.tsx`](src/client/ModelPicker.tsx) renders the button and the picker. The node half is an empty Loader seat.
+[`src/client/rows.ts`](src/client/rows.ts) decides which models and efforts are listed. A model offers Ultracode through effort ids that end in `+ultracode`, defined by [llm-acp](../llm-acp/src/ultracode.ts); the picker shows them as one switch and selects the matching id. [`src/client/favorites.ts`](src/client/favorites.ts) stores the favorites, [`src/client/agent-logos.tsx`](src/client/agent-logos.tsx) draws the logos, and [`src/client/ModelPicker.tsx`](src/client/ModelPicker.tsx) renders the button and the picker. The node half is an empty Loader seat.
 
 The agent logos are trademarks of their owners. They identify each owner's agent and imply no affiliation or endorsement. Except for the DeepSeek logo, their outlines come from [Lobe Icons](https://github.com/lobehub/lobe-icons), MIT License.
 

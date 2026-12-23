@@ -9,7 +9,8 @@
  * running until cancelled; `slow` keeps a command running until `FAKE_GO`
  * exists; `switch` changes to plan mode by itself. Every answer ends with text describing the prompt and settings.
  *
- * `FAKE_KEPT` restores a session with a model and effort chosen earlier.
+ * `FAKE_KEPT` restores a session with a model, effort, and Ultracode chosen earlier.
+ * `FAKE_ULTRACODE` offers the Ultracode setting, starting with the given `on` or `off`.
  * Environment: `FAKE_STORE` lists session ids across processes, `FAKE_GO`
  * releases `slow`, `FAKE_DEAF=1` ignores cancellation, `FAKE_LOCKED=1` refuses new sessions.
  * `FAKE_LEGACY=1` restores by `session/load`, replaying one old message, and offers modes
@@ -30,11 +31,11 @@ import {
 
 const {
   FAKE_STORE: store, FAKE_GO: go, FAKE_DEAF: deaf, FAKE_LOCKED: locked,
-  FAKE_LEGACY: legacy, FAKE_ALTERNATE: alternate, FAKE_STALL: stall, FAKE_KEPT: kept,
+  FAKE_LEGACY: legacy, FAKE_ALTERNATE: alternate, FAKE_STALL: stall, FAKE_KEPT: kept, FAKE_ULTRACODE: ultracode,
 } = process.env
 /** Tool server the client offered. */
 let tools: McpServer | undefined
-const settings = { model: 'default', effort: 'medium', mode: 'default' }
+const settings = { model: 'default', effort: 'medium', mode: 'default', ultracode: ultracode ?? 'off' }
 const reduced = alternate !== undefined && existsSync(alternate)
 if (alternate !== undefined) {
   if (reduced) rmSync(alternate)
@@ -53,8 +54,9 @@ const select = (id: keyof typeof settings, category: string, values: readonly st
 })
 const configOptions = (): SessionConfigOption[] => [
   select('model', 'model', reduced ? ['default'] : ['default', 'large', 'small']),
-  // The small model accepts no effort, so its option disappears with it.
+  // The small model accepts no effort and no Ultracode, so their options disappear with it.
   ...settings.model === 'small' ? [] : [select('effort', 'thought_level', ['low', 'medium', 'high'])],
+  ...settings.model === 'small' || ultracode === undefined ? [] : [select('ultracode', 'model_config', ['on', 'off'])],
   ...legacy === '1' || reduced ? [] : [select('mode', 'mode', ['default', 'plan'])],
 ]
 
@@ -66,7 +68,7 @@ const sessionState = () => ({
 const restore = (id: string): void => {
   if (store === undefined || !readFileSync(store, 'utf8').split('\n').includes(id)) throw RequestError.resourceNotFound(id)
   resumed = true
-  if (kept !== undefined) Object.assign(settings, { model: 'large', effort: 'high' })
+  if (kept !== undefined) Object.assign(settings, { model: 'large', effort: 'high', ultracode: 'on' })
   sessionId = id
 }
 

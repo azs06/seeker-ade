@@ -10,8 +10,9 @@ import {
 import clsx from 'clsx'
 import {
   IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconSearchOutlineRegular, IconWarningOutlineRegular,
-  Input, MenuSurface, ShortcutKeys, StateDot, Tag, Toast,
+  Input, MenuSurface, ShortcutKeys, StateDot, Switch, Tag, Toast,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { readEffort, ULTRACODE, ultracodeEffort } from '@deepseek-ai/dsh-llm-acp/ultracode'
 import type { ModelDirectoryState, ModelSelectInjected } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type { PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: the `useMobile` standard prop merge.
@@ -19,7 +20,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-responsive/client'
 import { agentLogo } from './agent-logos.tsx'
 import type { Favorites } from './favorites.ts'
 import type { NS } from './locales.ts'
-import { agentLetters, listRows, modelKey, offeredEfforts, type ModelRow } from './rows.ts'
+import { agentLetters, effortMenu, listRows, modelKey, type ModelRow } from './rows.ts'
 import css from './ModelPicker.module.css'
 
 /** Business access injected by the plugin. */
@@ -62,6 +63,27 @@ function AgentMark({ agent }: { readonly agent: ModelRow['agent'] }): ReactNode 
   return <span className={clsx(css.mark, logo === undefined && css.letters)} aria-hidden="true">{logo ?? agentLetters(agent.name)}</span>
 }
 
+/** The Ultracode setting of the selected model. Changing it keeps the effort and leaves the picker open. */
+function UltracodeSwitch({ selection, effort, checked, submit, description }: {
+  readonly selection: Selection
+  readonly effort: string | undefined
+  readonly checked: boolean
+  readonly submit: (selection: Selection, effort: string | undefined, ultracode: boolean, closes: boolean) => void
+  readonly description: string
+}) {
+  const descriptionId = useId()
+  const change = useCallback((next: boolean): void => { submit(selection, effort, next, false) }, [submit, selection, effort])
+  return (
+    <div className={css.ultracode}>
+      <div className={css.ultracodeRow}>
+        <span>{ULTRACODE}</span>
+        <Switch checked={checked} label={ULTRACODE} describedBy={descriptionId} onChange={change} />
+      </div>
+      <p id={descriptionId} className={css.ultracodeHint}>{description}</p>
+    </div>
+  )
+}
+
 /**
  * Render the trigger and, while open, the picker.
  * @param props - composer seat props, model selection access, and copy.
@@ -97,17 +119,22 @@ export function ModelPicker({
   const currentAgent = groups.find(group => group.id === current?.provider)
   const currentModel = currentAgent?.models.find(model => model.id === current?.model)
   const reasoning = currentModel?.reasoning
-  const effort = current?.reasoningEffort ?? reasoning?.defaultEffort
+  const saved = readEffort(current?.reasoningEffort)
+  const effort = saved.effort ?? reasoning?.defaultEffort
+  const menu = reasoning === undefined || currentAgent === undefined ? undefined : effortMenu(currentAgent.id, reasoning)
+  // A saved choice outlives the offer when the agent reports that the model has no Ultracode.
+  const ultracode = saved.ultracode && menu?.ultracode === true
   // An agent that names no default effort gets an entry that keeps its own.
   const ownEffort = shared('effort.providerDefault')
   const efforts: { readonly id: string | undefined; readonly name: string }[] = []
-  if (reasoning !== undefined && currentAgent !== undefined) {
-    if (reasoning.defaultEffort === undefined) efforts.push({ id: undefined, name: ownEffort })
-    efforts.push(...offeredEfforts(currentAgent.id, reasoning))
+  if (menu !== undefined) {
+    if (reasoning?.defaultEffort === undefined) efforts.push({ id: undefined, name: ownEffort })
+    efforts.push(...menu.efforts)
   }
-  const effortName = reasoning === undefined
-    ? state.retainedEffort
+  let effortName = reasoning === undefined
+    ? readEffort(state.retainedEffort).effort
     : [...efforts, ...reasoning.efforts].find(item => item.id === effort)?.name ?? effort
+  if (ultracode) effortName = effort === undefined ? ULTRACODE : `${effortName} · ${ULTRACODE}`
 
   const tab: Tab = chosenTab ?? { agent: currentAgent?.id ?? groups[0]?.id ?? '' }
   const tabAgent = tab === 'favorites' ? undefined : tab.agent
@@ -150,6 +177,33 @@ export function ModelPicker({
     if (open && follow.current) menuRef.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' })
   }, [open, activeKey])
 
+  const close = useCallback((): void => {
+    setOpen(false)
+    triggerRef.current?.focus()
+  }, [])
+
+  const submit = useCallback(async (selection: Selection, closes: boolean): Promise<void> => {
+    if (busy) return
+    setLoadedLast(false)
+    const result = await select(selection)
+    if (result === undefined) return
+    if (result.ok) {
+      if (closes && rootRef.current !== null) close()
+      return
+    }
+    const { code, message } = result.error
+    const text = code === 'session/writer-held' ? shared('error.sessionInUse') : shared('error.action', { message: `${code}: ${message}` })
+    setToast(previous => ({ seq: (previous?.seq ?? 0) + 1, text }))
+  }, [busy, select, shared, close])
+
+  /** Select an effort together with the Ultracode setting. */
+  const submitEffort = useCallback((
+    { provider, model }: Selection, next: string | undefined, withUltracode: boolean, closes: boolean,
+  ): void => {
+    const chosen = withUltracode ? ultracodeEffort(next) : next
+    void submit({ provider, model, ...chosen === undefined ? {} : { reasoningEffort: chosen } }, closes)
+  }, [submit])
+
   if (!available) return null
 
   const openTab = (next: Tab | undefined): void => {
@@ -171,25 +225,6 @@ export function ModelPicker({
     reload()
   }
 
-  const close = (): void => {
-    setOpen(false)
-    triggerRef.current?.focus()
-  }
-
-  const submit = async (selection: Selection, closes: boolean): Promise<void> => {
-    if (busy) return
-    setLoadedLast(false)
-    const result = await select(selection)
-    if (result === undefined) return
-    if (result.ok) {
-      if (closes && rootRef.current !== null) close()
-      return
-    }
-    const { code, message } = result.error
-    const text = code === 'session/writer-held' ? shared('error.sessionInUse') : shared('error.action', { message: `${code}: ${message}` })
-    setToast(previous => ({ seq: (previous?.seq ?? 0) + 1, text }))
-  }
-
   /** Select a model. The picker stays open for its efforts unless `closes` is set or it has none. */
   const choose = (row: ModelRow, closes = false): void => {
     setHighlighted(row.key)
@@ -205,7 +240,7 @@ export function ModelPicker({
 
   const chooseEffort = (selection: Selection, next: string | undefined): void => {
     if (next === effort) close()
-    else void submit({ provider: selection.provider, model: selection.model, ...next === undefined ? {} : { reasoningEffort: next } }, true)
+    else submitEffort(selection, next, ultracode, true)
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -353,7 +388,7 @@ export function ModelPicker({
               }}>{t('models.more')}</button> : null}
             </div>
           </div>
-          <div className={css.reasoning}>
+          <div className={css.reasoning} data-picker-column="">
             <div className={css.heading}>
               <span className={css.fixed}>{t('reasoning')}</span>
               {currentModel === undefined ? null : <span className={css.headingModel}>{currentModel.name}</span>}
@@ -362,7 +397,7 @@ export function ModelPicker({
             {current === null || efforts.length === 0
               ? null
               : (
-                <div className={clsx(css.efforts, 'scrollable')} role="radiogroup" aria-label={t('reasoning')} data-picker-column="">
+                <div className={clsx(css.efforts, 'scrollable')} role="radiogroup" aria-label={t('reasoning')}>
                   {efforts.map(item => (
                     <button
                       key={item.id ?? ''} type="button" role="radio" aria-checked={item.id === effort} className={css.effort}
@@ -375,6 +410,9 @@ export function ModelPicker({
                   ))}
                 </div>
               )}
+            {current === null || menu?.ultracode !== true ? null : (
+              <UltracodeSwitch selection={current} effort={effort} checked={ultracode} submit={submitEffort} description={t('ultracode.description')} />
+            )}
           </div>
         </MenuSurface>
       </Portal>}

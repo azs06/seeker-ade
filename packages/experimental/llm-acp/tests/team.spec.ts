@@ -76,7 +76,8 @@ const results = (agent: Agent): string[] => agent.session.deriveMessages().flatM
   : [])
 const log = (agent: Agent): string => JSON.stringify(agent.session.deriveMessages())
 
-describe('agents asking agents', () => {
+// Each test starts several agent processes.
+describe('agents asking agents', { timeout: 30_000 }, () => {
   it('gives several agents one task and returns their answers together', async () => {
     const { agent, asked } = await boot()
     const [answer = ''] = await run(agent, tool('ask_agents', { agents: ['@helper', 'large:second', 'Helper'], task: 'review a.ts' }))
@@ -112,7 +113,7 @@ describe('agents asking agents', () => {
     const go = join(dir, 'go')
     const { agent, asked } = await boot({ env: { FAKE_GO: go }, config: { teamWaitMs: 1_500 } })
     const ask = tool('ask_agents', { agents: ['helper'], task: 'slow' })
-    send(agent, `${ask} ${ask} ${`${tool('wait_for_agents')} `.repeat(6)}`)
+    send(agent, `${ask} ${ask} ${`${tool('wait_for_agents')} `.repeat(20)}`)
     await vi.waitFor(() => { expect(log(agent)).toContain('still working on an earlier task') }, { timeout: 15_000 })
     writeFileSync(go, '')
     await idle(agent)
@@ -122,14 +123,14 @@ describe('agents asking agents', () => {
     expect(later.filter(line => line.includes('"prompts":1'))).toHaveLength(1)
     expect(later.at(-1)).toBe('No agent is working on a task.')
     expect(asked).toHaveLength(2)
-  }, 20_000)
+  })
 
   it('stops the agents when the turn ends, and lets them be asked again', async () => {
     const { agent, asked, ctx } = await boot({ config: { discoverModels: false } })
     const spawn = vi.spyOn(ctx.subprocess, 'spawn')
     send(agent, tool('ask_agents', { agents: ['helper'], task: 'hold' }))
     // The first process is the asking agent, the second the asked one.
-    await vi.waitFor(() => { expect([asked.length, spawn.mock.calls.length]).toEqual([1, 2]) }, { timeout: 4_000 })
+    await vi.waitFor(() => { expect([asked.length, spawn.mock.calls.length]).toEqual([1, 2]) }, { timeout: 15_000 })
     agent.cancel({ kind: 'user' })
     await idle(agent)
     const answers = await run(agent, tool('ask_agents', { agents: ['helper'], task: 'hello' }))

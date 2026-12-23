@@ -16357,6 +16357,9 @@ importers:
       '@deepseek-ai/dsh-client-ui-slots':
         specifier: workspace:*
         version: link:../../client/ui-slots
+      '@deepseek-ai/dsh-llm-acp':
+        specifier: workspace:*
+        version: link:../llm-acp
       '@deepseek-ai/dsh-session':
         specifier: workspace:*
         version: link:../../core/session

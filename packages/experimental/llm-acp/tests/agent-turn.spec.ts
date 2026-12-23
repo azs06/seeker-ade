@@ -485,6 +485,82 @@ describe('agent settings', () => {
     const agent = await create('session', { provider: 'fake', model: 'small', reasoningEffort: brandString<ReasoningEffortId>('high') })
     await turn(agent, 'x')
     expect(report(agent)).toMatchObject({ model: 'small', effort: 'medium' })
+    // The model's own list is empty now, but the saved choice still sends.
+    expect((await ctx.llm.resolveModelInfo('fake', 'small')).reasoning).toBeUndefined()
+    await turn(agent, 'y')
+    expect(report(agent)).toMatchObject({ prompts: 2, model: 'small', effort: 'medium' })
+    expect((await ctx.llm.resolveModelInfo('fake', 'large')).reasoning?.efforts).toHaveLength(3)
+  })
+
+  describe('Ultracode', () => {
+    const effort = (id: string) => ({ reasoningEffort: brandString<ReasoningEffortId>(id) })
+    const reasoning = async (ctx: Context, model: string) => {
+      const info = (await ctx.llm.resolveModelInfo('fake', model)).reasoning
+      return { ids: info?.efforts.map(item => item.id), names: info?.efforts.map(item => item.name), own: info?.defaultEffort }
+    }
+
+    it('is offered with every effort and applied together with it', async () => {
+      const { ctx, create } = await boot({ env: { FAKE_ULTRACODE: 'off' }, config: { discoverModels: true } })
+      await vi.waitFor(async () => { expect(await ctx.llm.listModels('fake')).toHaveLength(3) }, { timeout: 15_000 })
+      expect(await reasoning(ctx, 'agent')).toEqual({
+        ids: ['low', 'medium', 'high', 'default+ultracode', 'low+ultracode', 'medium+ultracode', 'high+ultracode'],
+        names: ['LOW', 'MEDIUM', 'HIGH', 'Ultracode', 'LOW · Ultracode', 'MEDIUM · Ultracode', 'HIGH · Ultracode'],
+        own: 'medium',
+      })
+      const agent = await create('session', { provider: 'fake', model: 'large', ...effort('high+ultracode') })
+      await turn(agent, 'a')
+      expect(report(agent)).toMatchObject({ model: 'large', effort: 'high', ultracode: 'on' })
+      agent.model.select({ provider: 'fake', model: 'large', ...effort('low') })
+      await turn(agent, 'b')
+      expect(report(agent)).toMatchObject({ effort: 'low', ultracode: 'off' })
+      agent.model.select({ provider: 'fake', model: 'large', ...effort('default+ultracode') })
+      await turn(agent, 'c')
+      expect(report(agent)).toMatchObject({ effort: 'medium', ultracode: 'on' })
+      agent.model.select({ provider: 'fake', model: 'agent' })
+      await turn(agent, 'd')
+      expect(report(agent)).toMatchObject({ model: 'default', effort: 'medium', ultracode: 'off' })
+    })
+
+    it('is left out by a model without it, and the conversation continues', async () => {
+      const { ctx, create } = await boot({ env: { FAKE_ULTRACODE: 'off' }, config: { discoverModels: true } })
+      const agent = await create('session', { provider: 'fake', model: 'small', ...effort('default+ultracode') })
+      await turn(agent, 'a')
+      await turn(agent, 'b')
+      expect(report(agent)).toMatchObject({ prompts: 2, model: 'small', ultracode: 'off' })
+      expect((await reasoning(ctx, 'small')).ids).toBeUndefined()
+      expect((await reasoning(ctx, 'large')).ids).toContain('high+ultracode')
+    })
+
+    it('stays off without a choice, even when the agent\'s own settings turn it on', async () => {
+      const { ctx, create } = await boot({ env: { FAKE_ULTRACODE: 'on' }, config: { discoverModels: true } })
+      const agent = await create()
+      await turn(agent, 'a')
+      expect(report(agent)).toMatchObject({ effort: 'medium', ultracode: 'off' })
+      expect(await reasoning(ctx, 'agent')).toMatchObject({ own: 'medium' })
+      expect((await reasoning(ctx, 'large')).own).toBeUndefined()
+    })
+
+    it('sends a saved choice before any model is known to offer it', async () => {
+      const { create } = await boot({ config: { discoverModels: true } })
+      const agent = await create('session', { provider: 'fake', model: 'large', ...effort('high+ultracode') })
+      await turn(agent, 'a')
+      expect(report(agent)).toMatchObject({ model: 'large', effort: 'high', ultracode: 'off' })
+    })
+
+    it('is off again in a restored session without the choice', async () => {
+      const store = join(realpathSync(mkdtempSync(join(tmpdir(), 'llm-acp-store-'))), 'sessions')
+      cleanups.push(() => { rmSync(join(store, '..'), { recursive: true, force: true }) })
+      const { ctx, create } = await boot({ env: { FAKE_STORE: store, FAKE_KEPT: '1', FAKE_ULTRACODE: 'off' } })
+      const agent = await create()
+      await turn(agent, 'first')
+      const messages = [...agent.session.deriveMessages(), say('second')]
+      ctx.emit(agent as never, 'agent/disposed', { agent } as never)
+      let text = ''
+      for await (const chunk of ctx.llm.stream({ provider: 'fake', model: 'agent', sessionId: agent.id, messages })) {
+        if (chunk.type === 'text-delta') text += chunk.text
+      }
+      expect(JSON.parse(text)).toMatchObject({ resumed: true, effort: 'medium', ultracode: 'off' })
+    })
   })
 
   it('moves to a new process when the Session directory changes', async () => {
