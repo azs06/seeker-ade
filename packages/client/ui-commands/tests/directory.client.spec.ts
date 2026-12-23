@@ -5,7 +5,7 @@
  * every entry drops its snapshot and prewarms), the warm hook's cold/failed
  * gate, and the per-key ensureReady strong-wait policy.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { CommandDefinitionId } from '@deepseek-ai/dsh-commands/types'
@@ -175,6 +175,38 @@ describe('invalidateAll (commands-changed soft)', () => {
     await Promise.resolve()
     expect(dir.resolve(S1, 'fresh')).toBeDefined()
     expect(dir.resolve(S1, 'plan')).toBeUndefined()
+  })
+
+  it('shares one further pull between all changes that arrive during a repull', async () => {
+    const { dir, pull, countOf } = bench()
+    const first = dir.refresh(S1)
+    pull(S1, 0).resolve(CMDS)
+    await first
+
+    for (let change = 0; change < 60; change++) dir.invalidateAll()
+    expect(countOf(S1)).toBe(2)
+    pull(S1, 1).resolve([{ name: 'partial', description: 'half registered' }])
+    await vi.waitFor(() => { expect(countOf(S1)).toBe(3) })
+    expect(dir.resolve(S1, 'partial')).toBeUndefined()
+    pull(S1, 2).resolve([{ name: 'fresh', description: 'all registered' }])
+    await vi.waitFor(() => { expect(dir.resolve(S1, 'fresh')).toBeDefined() })
+    expect(countOf(S1)).toBe(3)
+
+    dir.invalidateAll()
+    expect(countOf(S1)).toBe(4)
+  })
+
+  it('a reconnect during a repull replaces it', async () => {
+    const { dir, pull, countOf } = bench()
+    void dir.refresh(S1)
+    dir.invalidateAll()
+    dir.invalidateAll()
+    dir.resetConnected()
+    expect(countOf(S1)).toBe(3)
+    pull(S1, 1).reject(new Error('disconnected'))
+    pull(S1, 2).resolve(CMDS)
+    await vi.waitFor(() => { expect(dir.status(S1)).toBe('ready') })
+    expect(countOf(S1)).toBe(3)
   })
 
   it('an untouched directory invalidates to nothing (no keys, no pulls)', () => {
