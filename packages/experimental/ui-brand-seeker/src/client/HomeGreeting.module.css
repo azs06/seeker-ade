@@ -4,3 +4,9 @@
   text-align: center;
   text-wrap: balance;
 }
+
+/* The preview badge describes DeepSeek Harness. The Hero renders it right after
+   the headline Slot's element and offers no option to leave it out. */
+[data-slot='conversation.hero.headline'] + span {
+  display: none;
+}
