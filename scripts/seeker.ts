@@ -86,9 +86,9 @@ const childArgs = building
     ...access.args,
   ]
 
-const child = execa(process.execPath, childArgs, { cwd: repoRoot, env, stdio: 'inherit', reject: false })
+const child = execa(process.execPath, childArgs, { cwd: repoRoot, env: { ...env, ...access.env }, stdio: 'inherit', reject: false })
 // Ctrl+C reaches the child through the terminal's process group; SIGTERM is addressed to this process alone.
 process.once('SIGTERM', () => child.kill('SIGTERM'))
 const result = await child
-access.close()
+await access.close()
 process.exitCode = result.exitCode ?? 1

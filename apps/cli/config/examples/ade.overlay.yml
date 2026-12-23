@@ -49,6 +49,18 @@
     # place of the shared model menu.
     - id: ui-model-picker-seeker
       name: '@deepseek-ai/dsh-ui-model-picker-seeker'
+    # Opens the Web UI to the local network and Tailscale from Settings, or
+    # reports what the launcher options opened. It supplies Remote connection
+    # with the address of its QR code and login links through a `webApp` of
+    # their own, so the two rows share an isolation label.
+    - id: network-access
+      name: '@deepseek-ai/dsh-network-access'
+      inject: [webStartup]
+      isolate:
+        webApp: network-access
+      config:
+        publicUrl: !!js ctx.webStartup.publicUrl
+        launched: !!js JSON.parse(process.env.SEEKER_NETWORK_ACCESS ?? '{}')
     # The change request panel, diffs, and worktree Sessions of the official
     # Change requests & worktrees bundle, without its model tool, which an
     # external agent cannot call.
@@ -76,6 +88,10 @@
 - id: workspace-controller
   config:
     documentsSubdirectory: seeker-ade
+
+- id: remote-connection
+  isolate:
+    webApp: network-access
 
 # Direct model providers and their settings page.
 - id: llm-pi-ai

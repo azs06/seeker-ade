@@ -4,7 +4,8 @@ import { createServer as createTcpServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { forward, NetworkAccessError, openNetworkAccess, type NetworkAccess, type NetworkHost } from './network.ts'
+import type { OpenAddress } from '../../packages/experimental/network-access/src/addresses.ts'
+import { NetworkAccessError, openNetworkAccess, type LauncherHost, type NetworkAccess } from './network.ts'
 
 let root: string
 let lines: string[]
@@ -17,7 +18,7 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  for (const access of open.splice(0)) access.close()
+  await Promise.all(open.splice(0).map(access => access.close()))
   await Promise.all(servers.splice(0).map(server => new Promise((resolve) => { server.close(resolve) })))
   rmSync(root, { recursive: true, force: true })
 })
@@ -32,8 +33,13 @@ function freePort(): Promise<number> {
   })
 }
 
+/** An open local network address with an observable close. */
+function lanAddress(address: string, port: number, close = vi.fn(() => Promise.resolve())): OpenAddress {
+  return { url: `http://${address}:${port}/`, ended: new Promise(() => {}), close }
+}
+
 /** A machine whose `tailscale` is a script that records its arguments. */
-function machine(options: { addresses?: string[]; routed?: string; status?: object; serve?: string } = {}): NetworkHost {
+function machine(options: { addresses?: string[]; routed?: string; status?: object; serve?: string } = {}): LauncherHost {
   const script = join(root, 'tailscale.mjs')
   writeFileSync(script, `
 import { appendFileSync } from 'node:fs'
@@ -46,12 +52,12 @@ else { ${options.serve ?? "console.log('Available within your tailnet:'); setInt
     addresses: () => options.addresses ?? ['192.168.1.5'],
     routedAddress: () => Promise.resolve(options.routed),
     tailscale: [process.execPath, script],
-    forward: () => Promise.resolve(() => {}),
+    forward: (address, port) => Promise.resolve(lanAddress(address, port)),
     print: (line) => { lines.push(line) },
   }
 }
 
-async function openAccess(argv: string[], host: NetworkHost): Promise<NetworkAccess> {
+async function openAccess(argv: string[], host: LauncherHost): Promise<NetworkAccess> {
   const access = await openNetworkAccess(argv, host)
   open.push(access)
   return access
@@ -61,6 +67,7 @@ describe('openNetworkAccess', () => {
   it('leaves other arguments unchanged without a network flag', async () => {
     const access = await openAccess(['--no-open', '--host', '10.0.0.7'], machine())
     expect(access.args).toEqual(['--no-open', '--host', '10.0.0.7'])
+    expect(access.env).toEqual({ SEEKER_NETWORK_ACCESS: '{}' })
     expect(lines).toEqual([])
   })
 
@@ -133,43 +140,29 @@ describe('openNetworkAccess', () => {
 
   it('forwards the default route\'s address, and advertises the local address when both are open', async () => {
     const port = await freePort()
-    const closed = vi.fn()
-    const forwarded = vi.fn(() => Promise.resolve(closed))
+    const closed = vi.fn(() => Promise.resolve())
+    const forwarded = vi.fn((address: string, at: number) => Promise.resolve(lanAddress(address, at, closed)))
     const host = { ...machine({ addresses: ['172.17.0.1', '192.168.1.5'], routed: '192.168.1.5' }), forward: forwarded }
     const lan = await openNetworkAccess(['--lan', `--port=${port}`], host)
     expect(forwarded).toHaveBeenCalledWith('192.168.1.5', port)
     expect(lan.args.slice(0, 4)).toEqual(['--trusted-host', `192.168.1.5:${port}`, '--public-url', `http://192.168.1.5:${port}/`])
     expect(lines.join('\n')).toContain('This address uses HTTP')
-    lan.close()
+    await lan.close()
     expect(closed).toHaveBeenCalledOnce()
     const both = await openAccess(['--lan=172.17.0.1', '--tailscale', `--port=${port}`], host)
     expect(both.args.slice(0, 6)).toEqual([
       '--trusted-host', `172.17.0.1:${port}`, '--trusted-host', 'box.example.ts.net', '--public-url', `http://172.17.0.1:${port}/`,
     ])
+    expect(JSON.parse(both.env.SEEKER_NETWORK_ACCESS)).toEqual({ lan: `http://172.17.0.1:${port}/`, tailscale: 'https://box.example.ts.net/' })
   })
 
   it('closes the local network address when Tailscale fails', async () => {
-    const closed = vi.fn()
-    const host = { ...machine({ status: { BackendState: 'NeedsLogin' } }), forward: () => Promise.resolve(closed) }
+    const closed = vi.fn(() => Promise.resolve())
+    const host = {
+      ...machine({ status: { BackendState: 'NeedsLogin' } }),
+      forward: (address: string, port: number) => Promise.resolve(lanAddress(address, port, closed)),
+    }
     await expect(openNetworkAccess(['--lan', '--tailscale', `--port=${await freePort()}`], host)).rejects.toThrow('NeedsLogin')
     expect(closed).toHaveBeenCalledOnce()
-  })
-})
-
-// macOS has only 127.0.0.1; Linux and Windows answer on all of 127/8.
-describe.skipIf(process.platform === 'darwin')('forward', () => {
-  it('carries requests with their Host until closed, and reports an address in use', async () => {
-    const server = createServer((request, response) => { response.end(request.headers.host) }).listen(0, '127.0.0.1')
-    servers.push(server)
-    await new Promise((resolve) => { server.once('listening', resolve) })
-    const { port } = server.address() as AddressInfo
-    const close = await forward('127.0.0.2', port)
-    try {
-      expect(await (await fetch(`http://127.0.0.2:${port}/`)).text()).toBe(`127.0.0.2:${port}`)
-      await expect(forward('127.0.0.2', port)).rejects.toThrow(`could not listen on 127.0.0.2:${port}`)
-    } finally {
-      close()
-    }
-    await expect(fetch(`http://127.0.0.2:${port}/`)).rejects.toThrow()
   })
 })

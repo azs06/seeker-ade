@@ -55,10 +55,10 @@ const access = await openNetworkAccess(rest).catch((error) => {
   console.error(`seeker-ade: ${error.message}`)
   process.exit(1)
 })
-const child = spawn(process.execPath, [dshBin, 'web', ...patches, ...access.args], { stdio: 'inherit', env })
+const child = spawn(process.execPath, [dshBin, 'web', ...patches, ...access.args], { stdio: 'inherit', env: { ...env, ...access.env } })
 // Ctrl+C reaches the child through the terminal's process group; SIGTERM is addressed to this process alone.
 process.once('SIGTERM', () => child.kill('SIGTERM'))
 child.on('exit', (code) => {
-  access.close()
+  void access.close()
   process.exitCode = code ?? 1
 })

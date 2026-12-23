@@ -51,6 +51,7 @@ With an installed `dsh`, the experimental package must first be available from y
 dsh plugin --profile web add @deepseek-ai/dsh-llm-acp
 dsh plugin --profile web add @deepseek-ai/dsh-ui-brand-seeker
 dsh plugin --profile web add @deepseek-ai/dsh-ui-model-picker-seeker
+dsh plugin --profile web add @deepseek-ai/dsh-network-access
 dsh web --patch /absolute/path/to/ade.overlay.yml
 ```
 
@@ -59,19 +60,23 @@ These commands use `$DSH_HOME`, or `~/.dsh` when it is unset; set `DSH_HOME` on 
 <a id="use-it-from-another-device"></a>
 ## Use it from another device
 
-Seeker ADE normally answers only on the computer that runs it. Two options open it to your other devices; use either or both, with `npx seeker-ade` or `pnpm seeker`:
+Seeker ADE normally answers only on the computer that runs it. To open it to your other devices, go to **Settings** > **Remote connection** and turn on one or both switches under **Network access**. They take effect at once and stay on after a restart.
+
+- **Tailscale** serves `https://<computer>.<tailnet>.ts.net/` to your tailnet through [Tailscale Serve](https://tailscale.com/kb/1312/serve), which encrypts the connection. It needs Tailscale running on both devices, with MagicDNS on. If HTTPS is off for your tailnet, Settings shows a Tailscale link that turns it on, and Seeker ADE continues afterwards. On Linux, Tailscale may first ask you to run `sudo tailscale set --operator=$USER`. Seeker ADE does not use Tailscale Funnel, which would publish it on the internet.
+- **Local network** serves `http://<address>:3080/` on your local network. The connection is not encrypted, so others on the network could read the sign-in and your work; use it only on a network you trust. Allow the connection if the firewall asks. After joining another network, turn the switch off and on.
+
+To sign in a device, let it scan the QR code on the same page, or open the address on the device, choose **Request to pair**, and approve the matching code in Settings. With both switches on, the QR code uses the local network address, so pair Tailscale devices with the code. The page also signs devices out.
+
+To open an address for a single run, start with an option instead. Settings then shows its switch as on and locked:
 
 ```sh
 npx seeker-ade --tailscale
 npx seeker-ade --lan
 ```
 
-- **`--tailscale`** serves `https://<computer>.<tailnet>.ts.net/` to your tailnet through [Tailscale Serve](https://tailscale.com/kb/1312/serve), which encrypts the connection. It needs Tailscale running on both devices, with MagicDNS on. If HTTPS is off for your tailnet, Tailscale prints a link that turns it on, and Seeker ADE continues afterwards. On Linux, Tailscale may first ask you to run `sudo tailscale set --operator=$USER`. If another service already uses port 443, choose a port, for example `--tailscale=8443`. Seeker ADE does not use Tailscale Funnel, which would publish it on the internet.
-- **`--lan`** serves `http://<address>:3080/` on your local network. The connection is not encrypted, so others on the network could read the sign-in and your work; use it only on a network you trust. With several networks, name the address of this computer, for example `--lan=192.168.1.5`. Allow the connection if the firewall asks.
+`pnpm seeker` accepts the same options. If another service already uses port 443 on your tailnet name, choose a port, for example `--tailscale=8443`. With several networks, name the address of this computer, for example `--lan=192.168.1.5`. With an option, adding a Workspace uses a folder list in the page; with only the switches, it can open the folder dialog of the computer that runs Seeker ADE.
 
-The start output shows the addresses. To sign in a device, open **Settings** > **Remote connection** on this computer and let the device scan the QR code, or open the address on the device, choose **Request to pair**, and approve the matching code in the same settings. With both options, the QR code uses the local network address, so pair Tailscale devices with the code. The same page signs devices out.
-
-A signed-in device has full access: it can run agents, commands, and terminals as you. Closing Seeker ADE closes both addresses. The options choose the address themselves, so they cannot be combined with `--host`, `--public-url`, or `--tls-cert`; for your own proxy or certificate, use [those options](public-deployments.md) instead.
+A signed-in device has full access: it can run agents, commands, and terminals as you. Closing Seeker ADE closes both addresses. For your own proxy or certificate, use `--host`, `--public-url`, and `--tls-cert` as in [public deployments](public-deployments.md); they lock the switches and cannot be combined with `--tailscale` or `--lan`.
 
 <a id="work-with-agents"></a>
 ## Work with agents

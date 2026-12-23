@@ -3718,6 +3718,32 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-message-feedback -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-network-access -->
+<a id="deepseek-aidsh-network-access"></a>
+
+## `@deepseek-ai/dsh-network-access`
+
+- `inject`: `connection` · `connection.authentication` · `storageDomain` · `typert` · `webServer`
+- `source`: [`packages/experimental/network-access/src/index.ts`](../packages/experimental/network-access/src/index.ts)
+
+```ts config-catalog
+/** Addresses given at startup and choices for the ones opened here. */
+export interface Config {
+  /** Root URL the Web server was started with; when set without `launched`, no address can be opened. */
+  publicUrl?: string
+  /** Root URLs a launcher opened for this run, which Settings shows as on and cannot change. */
+  launched: Partial<Record<NetworkRoute, string>>
+  /** Private IPv4 address for the local network; empty uses the default route's. */
+  lanAddress: string
+  /** HTTPS port on the tailnet name. */
+  tailscalePort: number
+}
+
+/** A way other devices reach the Web server. */
+export type NetworkRoute = 'lan' | 'tailscale'
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-network-access -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-notion -->
 <a id="deepseek-aidsh-notion"></a>
 

@@ -6,8 +6,8 @@
  * npm installs the released DeepSeek Harness packages for the user's
  * platform. It bundles, under its own `node_modules`, the built packages that
  * the release does not contain or that this fork changes: `dsh-llm-acp`,
- * `dsh-ui-brand-seeker`, `dsh-ui-model-picker-seeker`, and the packages in
- * `REPLACED`. Their manifests lose their dependency
+ * `dsh-ui-brand-seeker`, `dsh-ui-model-picker-seeker`, `dsh-network-access`,
+ * and the packages in `REPLACED`. Their manifests lose their dependency
  * fields; the launcher's `dependencies` list their runtime dependencies so
  * that npm installs one shared copy beside `@deepseek-ai/dsh`. The overlays are copied from
  * `apps/cli/config/examples/` with the bundled plugins named by path, and each
@@ -46,6 +46,7 @@ const BUNDLED = [
   'packages/experimental/llm-acp',
   'packages/experimental/ui-brand-seeker',
   'packages/experimental/ui-model-picker-seeker',
+  'packages/experimental/network-access',
   ...Object.values(REPLACED),
 ]
 
@@ -150,7 +151,7 @@ for (const directory of BUNDLED) {
 
 const examples = join(repoRoot, 'apps/cli/config/examples')
 let ade = readFileSync(join(examples, 'ade.overlay.yml'), 'utf8')
-for (const name of ['@deepseek-ai/dsh-llm-acp', '@deepseek-ai/dsh-ui-brand-seeker', '@deepseek-ai/dsh-ui-model-picker-seeker']) {
+for (const name of ['llm-acp', 'ui-brand-seeker', 'ui-model-picker-seeker', 'network-access'].map(short => `@deepseek-ai/dsh-${short}`)) {
   ade = rewrite(ade, `name: '${name}'`, `name: './node_modules/${name}/lib/index.js'`)
 }
 ade = rewrite(ade, '- id: workspace-controller\n  config:\n    documentsSubdirectory: seeker-ade\n', '')
@@ -169,7 +170,10 @@ writeFileSync(join(staging, 'ade.overlay.yml'), ade)
 cpSync(join(examples, 'ade-deepseek.overlay.yml'), join(staging, 'ade-deepseek.overlay.yml'))
 cpSync(join(repoRoot, 'scripts/seeker-npm/bin.mjs'), join(staging, 'bin.mjs'))
 // Node.js does not run TypeScript below node_modules.
-writeFileSync(join(staging, 'network.mjs'), stripTypeScriptTypes(readFileSync(join(repoRoot, 'scripts/seeker-npm/network.ts'), 'utf8')))
+const addresses = 'packages/experimental/network-access/src/addresses.ts'
+writeFileSync(join(staging, 'addresses.mjs'), stripTypeScriptTypes(readFileSync(join(repoRoot, addresses), 'utf8')))
+writeFileSync(join(staging, 'network.mjs'), stripTypeScriptTypes(
+  rewrite(readFileSync(join(repoRoot, 'scripts/seeker-npm/network.ts'), 'utf8'), `from '../../${addresses}'`, "from './addresses.mjs'")))
 cpSync(join(repoRoot, 'scripts/seeker-npm/README.md'), join(staging, 'README.md'))
 cpSync(join(repoRoot, 'LICENSE'), join(staging, 'LICENSE'))
 
@@ -183,7 +187,7 @@ writeFileSync(join(staging, 'package.json'), JSON.stringify({
   type: 'module',
   bin: { 'seeker-ade': 'bin.mjs' },
   engines: manifest(join(repoRoot, 'apps/cli')).engines,
-  files: ['bin.mjs', 'network.mjs', 'ade.overlay.yml', 'ade-deepseek.overlay.yml', 'README.md', 'LICENSE'],
+  files: ['bin.mjs', 'network.mjs', 'addresses.mjs', 'ade.overlay.yml', 'ade-deepseek.overlay.yml', 'README.md', 'LICENSE'],
   dependencies: sorted,
   bundleDependencies: bundled.sort(),
 }, undefined, 2) + '\n')

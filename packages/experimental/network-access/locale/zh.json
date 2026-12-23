@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "网络访问",
+    "description": "让你的其他设备通过局域网或 Tailscale 打开 Web 界面。"
+  }
+}

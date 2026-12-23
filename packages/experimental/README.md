@@ -53,6 +53,7 @@ Promotion requires a named product role, documented public behavior and limitati
 | [`session-title-all-prompts-llm`](session-title-all-prompts-llm/README.md) | Session titles from all human prompts | — |
 | [`llm-acp`](llm-acp/README.md) | Claude Code, Codex, pi, opencode, and other ACP agents as selectable model routes | — |
 | [`ui-brand-seeker`](ui-brand-seeker/README.md) | Seeker ADE name and placeholder dolphin mark in the Web sidebar and blank home | — |
+| [`network-access`](network-access/README.md) | Web UI access over the local network and Tailscale, with switches in Settings | `ctx.networkAccess` |
 | [`ui-model-picker-seeker`](ui-model-picker-seeker/README.md) | Seeker ADE composer model picker with agents, models, favorites, and reasoning efforts side by side | — |
 | [`llm-mock`](llm-mock/README.md) | Keyless mock model route with a fixed reply | — |
 | [`tool-terminal`](tool-terminal/README.md) | Persistent terminal tools | — |

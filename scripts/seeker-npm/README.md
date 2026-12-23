@@ -14,7 +14,7 @@ The Web UI starts at `http://127.0.0.1:3080` and opens in the default browser. A
 
 Seeker ADE keeps its Sessions, sign-ins, and profiles in `~/.seeker` and creates its first Workspace in `Documents/seeker-ade/default-workspace`, so it runs beside a DeepSeek Harness installation without sharing either. Set `DSH_HOME` to use another home folder.
 
-To use Seeker ADE from your phone or another computer, start it with `--tailscale` for your tailnet or `--lan` for your local network, then sign the device in under **Settings** > **Remote connection**. `--tailscale` is encrypted; `--lan` uses plain HTTP, so use it only on a network you trust. A signed-in device can run commands as you. The [guide](https://github.com/azs06/seeker-ade/blob/master/docs/user/guide/ade.md#use-it-from-another-device) has the details.
+To use Seeker ADE from your phone or another computer, open **Settings** > **Remote connection**, turn on **Tailscale** or **Local network**, and sign the device in on the same page. To turn one on for a single run, start with `--tailscale` or `--lan`. Tailscale is encrypted; the local network uses plain HTTP, so use it only on a network you trust. A signed-in device can run commands as you. The [guide](https://github.com/azs06/seeker-ade/blob/master/docs/user/guide/ade.md#use-it-from-another-device) has the details.
 
 To also use DeepSeek models through DeepSeek Harness's own agent, run `npx seeker-ade --deepseek` and enter a DeepSeek API key under **Settings** > **Models**. The [guide](https://github.com/azs06/seeker-ade/blob/master/docs/user/guide/ade.md) describes both modes and what each turns off.
 

@@ -53,7 +53,7 @@ describe('ADE example overlay', () => {
     expect(edits.map(patch => patch.id).filter(id => id === undefined || !known.has(id))).toEqual([])
     const inserted = patches.flatMap(patch => patch.insert ?? []).map(row => row.id)
     expect(inserted).toEqual([
-      'llm-acp', 'preset-ade', 'ui-brand-seeker', 'ui-model-picker-seeker',
+      'llm-acp', 'preset-ade', 'ui-brand-seeker', 'ui-model-picker-seeker', 'network-access',
       'worktree', 'forge', 'forge-github', 'forge-gitlab', 'forge-session', 'forge-panel',
     ])
     expect(inserted.filter(id => id !== undefined && known.has(id))).toEqual([])
@@ -63,7 +63,7 @@ describe('ADE example overlay', () => {
     const file = resolve(root, 'packages/experimental/forge-bundle/cordis.patch.yml')
     const bundle = (parseEntryYaml(readFileSync(file, 'utf8')) as PatchOptions[]).flatMap(patch => patch.insert ?? [])
     const inserted = patches.flatMap(patch => patch.insert ?? [])
-    expect(inserted.slice(4)).toEqual(bundle.filter(row => row.id !== 'tool-worktree'))
+    expect(inserted.slice(5)).toEqual(bundle.filter(row => row.id !== 'tool-worktree'))
   })
 
   it('makes the ADE preset and an ACP route the defaults', () => {
