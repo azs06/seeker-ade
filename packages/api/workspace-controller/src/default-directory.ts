@@ -41,6 +41,16 @@ export function validateDocumentsSubdirectory(name: string): string {
   return name
 }
 
+/** Ask XDG for the Documents directory; minimal Linux installs lack its command, so its default location applies there. */
+async function xdgDocumentsDirectory(run: NativeCommandRunner, home: string, signal: AbortSignal): Promise<string> {
+  try {
+    return (await run('xdg-user-dir', ['DOCUMENTS'], signal, 'hidden')).stdout
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
+    return posix.join(home, 'Documents')
+  }
+}
+
 /**
  * Resolve the first-use directory on the Host without creating files.
  * @param documentsDirectory - explicit deployment override for the system Documents directory.
@@ -61,6 +71,7 @@ export async function defaultWorkspaceDirectory(
   let directory = documentsDirectory
   if (directory === undefined) {
     const run = internals.run ?? runNativeCommand
+    const home = internals.home ?? homedir()
     let stdout: string
     switch (platform) {
       case 'darwin':
@@ -77,14 +88,14 @@ export async function defaultWorkspaceDirectory(
         ], signal, 'hidden'))
         break
       case 'linux':
-        ({ stdout } = await run('xdg-user-dir', ['DOCUMENTS'], signal, 'hidden'))
+        stdout = await xdgDocumentsDirectory(run, home, signal)
         break
       default:
         throw new Error(`system Documents directory is unavailable on ${platform}`)
     }
     directory = stdout.replace(/[\r\n]+$/, '')
     // XDG reports the home directory when this user directory is disabled.
-    if (directory === '' || (platform === 'linux' && paths.normalize(directory) === (internals.home ?? homedir()))) {
+    if (directory === '' || (platform === 'linux' && paths.normalize(directory) === home)) {
       throw new Error('system Documents directory is unavailable')
     }
   }

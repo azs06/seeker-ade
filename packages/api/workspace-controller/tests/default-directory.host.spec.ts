@@ -27,6 +27,16 @@ describe('system Documents directory', () => {
       .rejects.toThrow('unavailable')
   })
 
+  it('uses Documents in the home directory only when Linux has no xdg-user-dir', async () => {
+    const lookup = (error: Error) => defaultWorkspaceDirectory(undefined, 'deepseek-harness', new AbortController().signal, {
+      platform: 'linux', home: '/home/a', run: async () => { throw error },
+    })
+    await expect(lookup(Object.assign(new Error('spawn xdg-user-dir ENOENT'), { code: 'ENOENT' })))
+      .resolves.toBe('/home/a/Documents/deepseek-harness/default-workspace')
+    await expect(lookup(Object.assign(new Error('spawn xdg-user-dir EACCES'), { code: 'EACCES' }))).rejects.toThrow('EACCES')
+    await expect(lookup(new Error('lookup denied'))).rejects.toThrow('lookup denied')
+  })
+
   it('propagates lookup failure and cancellation', async () => {
     const run: NativeCommandRunner = async () => { throw new Error('lookup denied') }
     await expect(defaultWorkspaceDirectory(undefined, 'deepseek-harness', new AbortController().signal, { platform: 'darwin', run }))
