@@ -16,6 +16,7 @@ import type { ModelDirectoryState, ModelSelectInjected } from '@deepseek-ai/dsh-
 import type { PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: the `useMobile` standard prop merge.
 import type {} from '@deepseek-ai/dsh-client-ui-responsive/client'
+import { agentLogo } from './agent-logos.tsx'
 import type { Favorites } from './favorites.ts'
 import type { NS } from './locales.ts'
 import { agentLetters, listRows, modelKey, offeredEfforts, type ModelRow } from './rows.ts'
@@ -55,9 +56,10 @@ function Star({ filled }: { readonly filled: boolean }): ReactNode {
   )
 }
 
-/** Two letters standing for an agent; the name itself is always given nearby. */
-function AgentMark({ name }: { readonly name: string }): ReactNode {
-  return <span className={css.mark} aria-hidden="true">{agentLetters(name)}</span>
+/** The agent's logo, or two letters for an agent without one; the name itself is always given nearby. */
+function AgentMark({ agent }: { readonly agent: ModelRow['agent'] }): ReactNode {
+  const logo = agentLogo(agent.id)
+  return <span className={clsx(css.mark, logo === undefined && css.letters)} aria-hidden="true">{logo ?? agentLetters(agent.name)}</span>
 }
 
 /**
@@ -271,7 +273,8 @@ export function ModelPicker({
           type="button" role="radio" aria-checked={checked} id={`${id}-row-${index}`} tabIndex={-1} className={css.model}
           title={model.name} onClick={() => { choose(row) }}
         >
-          {searching || tab === 'favorites' ? <><AgentMark name={agent.name} /><span className={css.hidden}>{agent.name}</span></> : null}
+          <AgentMark agent={agent} />
+          {searching || tab === 'favorites' ? <span className={css.hidden}>{agent.name}</span> : null}
           <span className={css.name}>{model.name}</span>
           {model.badge === undefined ? null : <Tag className={css.fixed} tone={model.badge.tone}>{resolveText(model.badge.text)}</Tag>}
           {checked ? <IconCheckOutlineRegular className={css.fixed} size={14} /> : null}
@@ -300,7 +303,7 @@ export function ModelPicker({
         title={currentAgent === undefined ? undefined : [currentAgent.name, modelName, effortName].filter(part => part !== undefined).join(' · ')}
         onClick={open ? close : show}
       >
-        {currentAgent === undefined ? null : <AgentMark name={currentAgent.name} />}
+        {currentAgent === undefined ? null : <AgentMark agent={currentAgent} />}
         <span className={css.triggerName}>{modelName}</span>
         {effortName === undefined ? null : <span className={css.triggerEffort}>{effortName}</span>}
         {busy ? <StateDot state="ongoing" /> : <IconChevronDownOutlineRegular className={clsx(css.chevron, open && css.chevronOpen)} />}
@@ -322,7 +325,7 @@ export function ModelPicker({
                 key={group.id} type="button" role="tab" className={css.tab} aria-selected={!searching && group.id === tabAgent} aria-label={group.name}
                 title={group.name} onClick={() => { openTab({ agent: group.id }) }}
               >
-                <AgentMark name={group.name} />
+                <AgentMark agent={group} />
               </button>
             ))}
           </div>

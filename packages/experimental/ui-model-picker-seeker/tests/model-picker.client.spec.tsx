@@ -86,22 +86,22 @@ afterEach(() => {
 describe('trigger', () => {
   it('names the agent, the model, and the effort in use', () => {
     setup()
-    expect(trigger().textContent).toBe('CCOpusHigh')
+    expect(trigger().textContent).toBe('OpusHigh')
     expect(trigger().title).toBe('Claude Code · Opus · High')
     expect(trigger().getAttribute('aria-label')).toBe('Select model, current Opus, reasoning effort High')
   })
 
   it('shows an effort the catalog does not list by its id', () => {
     setup({ current: { provider: 'codex', model: 'gpt', reasoningEffort: 'xhigh' } })
-    expect(trigger().textContent).toBe('CoGPTxhigh')
+    expect(trigger().textContent).toBe('GPTxhigh')
   })
 
   it('shows the saved effort of a model that lists none, or no effort', () => {
     const { directory } = setup({ current: { provider: 'claude-code', model: 'haiku' } })
-    expect(trigger().textContent).toBe('CCHaiku')
+    expect(trigger().textContent).toBe('Haiku')
     expect(trigger().getAttribute('aria-label')).toBe('Select model, current Haiku')
     act(() => { directory.update((state) => { state.retainedEffort = 'High' }) })
-    expect(trigger().textContent).toBe('CCHaikuHigh')
+    expect(trigger().textContent).toBe('HaikuHigh')
   })
 
   it('states loading, then asks for a model while none is known', () => {
@@ -120,6 +120,16 @@ describe('trigger', () => {
     expect(screen.queryByRole('button')).toBeNull()
     rerender({ available: true, locked: true })
     expect((trigger() as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('agent marks', () => {
+  it('draws the logo of a known agent and two letters for any other', () => {
+    const agents = ['claude-code', 'codex', 'gemini', 'pi', 'opencode', 'deepseek-official', 'deepseek-account', 'other-agent']
+    setup({ groups: agents.map(id => ({ id, name: id, models: [] })) })
+    open()
+    const marks = screen.getAllByRole('tab').slice(1).map(tab => tab.querySelector('svg') === null ? tab.textContent : 'logo')
+    expect(marks).toEqual([...agents.slice(1).map(() => 'logo'), 'OA'])
   })
 })
 
@@ -151,7 +161,7 @@ describe('layout', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Codex' }))
     expect(models().map(row => row.textContent)).toEqual(['GPT'])
     fireEvent.change(search(), { target: { value: 'son' } })
-    expect(models().map(row => row.textContent)).toEqual(['CCClaude CodeSonnet'])
+    expect(models().map(row => row.textContent)).toEqual(['Claude CodeSonnet'])
     expect(screen.queryByRole('tab', { selected: true })).toBeNull()
     fireEvent.change(search(), { target: { value: 'nothing like it' } })
     expect(screen.getByRole('status').textContent).toBe('No matching models.')
@@ -167,7 +177,7 @@ describe('layout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add GPT to favorites' }))
     expect(favorites.getSnapshot()).toEqual([modelKey('codex', 'gpt')])
     fireEvent.click(screen.getByRole('tab', { name: 'Favorites' }))
-    expect(models().map(row => row.textContent)).toEqual(['CoCodexGPT'])
+    expect(models().map(row => row.textContent)).toEqual(['CodexGPT'])
     fireEvent.click(screen.getByRole('button', { name: 'Remove GPT from favorites' }))
     expect(models()).toEqual([])
   })
@@ -193,7 +203,7 @@ describe('selection', () => {
     expect(select).toHaveBeenLastCalledWith({ provider: 'claude-code', model: 'sonnet', reasoningEffort: 'low' })
     expect(picker()).toBeNull()
     expect(document.activeElement).toBe(trigger())
-    expect(trigger().textContent).toBe('CCSonnetLow')
+    expect(trigger().textContent).toBe('SonnetLow')
   })
 
   it('closes after a model without efforts, and on the choice already in use', async () => {
@@ -216,7 +226,7 @@ describe('selection', () => {
     open()
     await click(effort(/Default/))
     expect(select).toHaveBeenCalledWith({ provider: 'codex', model: 'gpt' })
-    expect(trigger().textContent).toBe('CoGPTDefault')
+    expect(trigger().textContent).toBe('GPTDefault')
     open()
     fireEvent.click(screen.getByRole('tab', { name: 'Claude Code' }))
     fireEvent.click(screen.getByRole('tab', { name: 'Codex' }))

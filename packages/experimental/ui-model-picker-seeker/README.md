@@ -23,9 +23,9 @@ This package replaces the composer's model menu with one that shows agents, mode
 <a id="use-this-package"></a>
 ## Use this package
 
-Start the Web UI with the ADE overlay. The composer button shows the agent's letters, the model in use, and its reasoning effort. It opens the picker:
+Start the Web UI with the ADE overlay. The composer button shows the agent's logo, the model in use, and its reasoning effort. It opens the picker:
 
-- **Agents** are on the left, below a star that opens the favorites. Each agent is shown by two letters; its name is in the tooltip and above its models.
+- **Agents** are on the left, below a star that opens the favorites. Claude Code, Codex, Gemini CLI, pi, opencode, and DeepSeek are shown by their logos, and any other agent by two letters of its name. The name is in the tooltip and above the agent's models.
 - **Models** of the selected agent are in the middle. An agent with more than seven models lists its first six and **Show more**; the complete list appears at once when the model in use would be left out. Typing in the search field searches the models of every agent.
 - **Reasoning** lists the efforts of the model in use and marks its default.
 
@@ -52,7 +52,9 @@ To use the shared model menu instead, set `disabled: true` on the row `ui-model-
 
 The plugin registers `conversation.input.model` at priority `-1`. The slot renders its lowest-priority entry, so the picker covers the shared menu, which is registered at `0` and returns when this plugin stops. Loading, selection, and errors go through `ctx.modelDirectories`, the same directory that `/model` uses. Copy that both controls need comes from the shared `model` dictionary; the rest is in this package's `ui-model-picker-seeker` dictionary.
 
-[`src/client/rows.ts`](src/client/rows.ts) decides which models and efforts are listed, [`src/client/favorites.ts`](src/client/favorites.ts) stores the favorites, and [`src/client/ModelPicker.tsx`](src/client/ModelPicker.tsx) renders the button and the picker. The node half is an empty Loader seat.
+[`src/client/rows.ts`](src/client/rows.ts) decides which models and efforts are listed, [`src/client/favorites.ts`](src/client/favorites.ts) stores the favorites, [`src/client/agent-logos.tsx`](src/client/agent-logos.tsx) draws the logos, and [`src/client/ModelPicker.tsx`](src/client/ModelPicker.tsx) renders the button and the picker. The node half is an empty Loader seat.
+
+The agent logos are trademarks of their owners. They identify each owner's agent and imply no affiliation or endorsement. Except for the DeepSeek logo, their outlines come from [Lobe Icons](https://github.com/lobehub/lobe-icons), MIT License.
 
 </details>
 
@@ -80,7 +82,7 @@ None; this package neither assembles nor sends a provider request.
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Plugin entries of the shared menu are not shown** — the picker does not render `conversation.input.model.options`, `.pane`, or `.label`. The **Agent teamwork** switch of DeepSeek Harness's own agent is such an entry, so it needs the shared menu.
-- **Letters instead of logos** — agents are shown by two letters, and two agents can share the same letters.
+- **Logos follow the provider id** — an agent configured under another id than the ADE overlay uses is shown by letters, and two agents can share the same letters.
 
 <a id="dev-note"></a>
 ### Dev Note
