@@ -3547,6 +3547,24 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'networkAccess',
+    summary: 'Host service behind the `networkAccess` Remote namespace.',
+    description: 'Host service behind the `networkAccess` Remote namespace.',
+    methods: [
+      {
+        signature: '@Remote({ mode: \'stream\' }) async *watch(signal: AbortSignal): AsyncIterable<NetworkAccessView>',
+        description: 'Stream the open addresses: one view on open, then one after each coalesced change, until the carrier closes the stream or the service stops.',
+        parameters: [{ name: 'signal', description: 'cancellation owned by the Remote stream carrier.' }],
+        returns: 'whole-view frames.',
+      },
+      {
+        signature: '@Remote async set(route: NetworkRoute, enabled: boolean): Promise<void>',
+        description: 'Open or close one address now and at every later start. Opening continues after the call returns; watch reports its outcome. Opening a failed address tries again.',
+        parameters: [{ name: 'route', description: 'address to change.' }, { name: 'enabled', description: 'whether other devices can use it.' }],
+      },
+    ],
+  },
+  {
     key: 'officeKit',
     summary: 'A provider lifetime owns all converters, Poppler processes, queued calls, and temporary files.',
     description: 'A provider lifetime owns all converters, Poppler processes, queued calls, and temporary files.',
@@ -10938,6 +10956,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'NativePrepare',
     declaration: 'export type NativePrepare = Pick<z.infer<typeof Prepare>, \'pointer\'>;',
+  },
+  {
+    name: 'NetworkAccessView',
+    declaration: 'export interface NetworkAccessView {\n    readonly available: boolean;\n    readonly advertisedUrl: string;\n    readonly routes: Readonly<Record<NetworkRoute, NetworkRouteView>>;\n}',
+  },
+  {
+    name: 'NetworkFailureCode',
+    declaration: 'export type NetworkFailureCode = \'address\' | \'listen\' | \'missing\' | \'stopped\' | \'name\' | \'serve\' | \'ended\';',
+  },
+  {
+    name: 'NetworkRoute',
+    declaration: 'export type NetworkRoute = \'lan\' | \'tailscale\';',
+  },
+  {
+    name: 'NetworkRouteView',
+    declaration: 'export type NetworkRouteView = {\n    readonly state: \'off\';\n} | {\n    readonly state: \'opening\';\n    readonly enableUrl?: string;\n} | {\n    readonly state: \'open\';\n    readonly url: string;\n} | {\n    readonly state: \'launched\';\n    readonly url: string;\n} | {\n    readonly state: \'failed\';\n    readonly code: NetworkFailureCode;\n    readonly detail: string;\n};',
   },
   {
     name: 'NormalRetryPolicyConfig',

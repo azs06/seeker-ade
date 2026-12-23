@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Netzwerkzugriff",
+    "description": "Lässt deine anderen Geräte die Weboberfläche über das lokale Netzwerk oder Tailscale öffnen."
+  }
+}

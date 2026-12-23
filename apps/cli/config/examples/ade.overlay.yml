@@ -1,10 +1,11 @@
 # Turns a Web profile into a front end for coding agents that speak the Agent
-# Client Protocol: Claude Code, Codex, pi, and opencode become model routes
+# Client Protocol: Claude Code, Codex, Gemini CLI, pi, and opencode become model routes
 # through @deepseek-ai/dsh-llm-acp, new Sessions default to Claude Code with
-# the lean `ade` preset, the Seeker ADE brand replaces the official one, and rows that only serve direct model providers,
-# DeepSeek accounts, uploads, telemetry, or the Harness agent's own tools are
-# disabled. Each agent must be
-# installed and signed in separately. Delete a `disabled: true` row to bring
+# the lean `ade` preset, the Seeker ADE brand replaces the official one, the
+# change request panel and worktree Sessions are on, and rows that only serve
+# direct model providers, DeepSeek accounts, uploads, telemetry, or the Harness
+# agent's own tools are disabled. Each agent must be installed and signed in
+# separately. Delete a `disabled: true` row to bring
 # that plugin back. `pnpm seeker` applies this overlay with DSH_HOME at
 # ~/.seeker. Guide: docs/user/guide/ade.md.
 - insert:
@@ -20,6 +21,10 @@
             name: Codex
             command: npx
             args: ['-y', '@agentclientprotocol/codex-acp']
+          - provider: gemini
+            name: Gemini CLI
+            command: npx
+            args: ['-y', '@google/gemini-cli', '--acp']
           - provider: pi
             name: pi
             command: npx
@@ -40,6 +45,37 @@
         plugins: []
     - id: ui-brand-seeker
       name: '@deepseek-ai/dsh-ui-brand-seeker'
+    # Agents, models, and reasoning efforts side by side in the composer, in
+    # place of the shared model menu.
+    - id: ui-model-picker-seeker
+      name: '@deepseek-ai/dsh-ui-model-picker-seeker'
+    # Opens the Web UI to the local network and Tailscale from Settings, or
+    # reports what the launcher options opened. It supplies Remote connection
+    # with the address of its QR code and login links through a `webApp` of
+    # their own, so the two rows share an isolation label.
+    - id: network-access
+      name: '@deepseek-ai/dsh-network-access'
+      inject: [webStartup]
+      isolate:
+        webApp: network-access
+      config:
+        publicUrl: !!js ctx.webStartup.publicUrl
+        launched: !!js JSON.parse(process.env.SEEKER_NETWORK_ACCESS ?? '{}')
+    # The change request panel, diffs, and worktree Sessions of the official
+    # Change requests & worktrees bundle, without its model tool, which an
+    # external agent cannot call.
+    - id: worktree
+      name: '@deepseek-ai/dsh-experimental-worktree'
+    - id: forge
+      name: '@deepseek-ai/dsh-experimental-forge'
+    - id: forge-github
+      name: '@deepseek-ai/dsh-experimental-forge-github'
+    - id: forge-gitlab
+      name: '@deepseek-ai/dsh-forge-gitlab'
+    - id: forge-session
+      name: '@deepseek-ai/dsh-experimental-forge-session'
+    - id: forge-panel
+      name: '@deepseek-ai/dsh-experimental-client-ui-forge'
 - id: agent-default-model
   config:
     provider: claude-code
@@ -52,6 +88,10 @@
 - id: workspace-controller
   config:
     documentsSubdirectory: seeker-ade
+
+- id: remote-connection
+  isolate:
+    webApp: network-access
 
 # Direct model providers and their settings page.
 - id: llm-pi-ai

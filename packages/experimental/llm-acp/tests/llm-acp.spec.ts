@@ -9,7 +9,8 @@ import LlmRuntime, { createMessage } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, RequestMessage, StreamChunk } from '@deepseek-ai/dsh-llm'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import * as acp from '../src/index.ts'
-import { AGENT_MODEL, assertConfig } from '../src/config.ts'
+import { AGENT_MODEL } from '../src/card.ts'
+import { assertConfig } from '../src/config.ts'
 
 type SessionId = NonNullable<GenerateOptions['sessionId']>
 
@@ -39,10 +40,11 @@ async function setup({ env = {}, permission = 'ask', approval = 'absent', workin
   const agents = new Map(['session', 'session2'].map(id => [id, { id, session: { id } }]))
   const approvals: string[] = []
   for (const key of ['agents', 'workingDirectory', 'approval']) ctx.provide(key)
-  ctx.set('agents', { get: (id: string) => agents.get(id) } as never)
+  ctx.set('agents', { get: (id: string) => agents.get(id), list: () => [] } as never)
   if (workingDirectory) ctx.set('workingDirectory', { get: () => cwd } as never)
   if (approval !== 'absent') {
     ctx.set('approval', {
+      overrideOf: () => undefined,
       request: (req: { toolName: string; reason?: string }) => {
         approvals.push(`${req.toolName} | ${req.reason ?? ''}`)
         return Promise.resolve(approval)
@@ -53,6 +55,12 @@ async function setup({ env = {}, permission = 'ask', approval = 'absent', workin
     agents: [{ provider: 'fake', name: 'Fake agent', command, args: [fakeAgent], env, permission, contextWindow: 1000 }],
     disposeEofGraceMs,
     disposeGraceMs: 3_000,
+    cancelGraceMs: 15_000,
+    discoverModels: false,
+    discoveryTimeoutMs: 10_000,
+    discoveryCommandsMs: 100,
+    toolAnnounceDelayMs: 50,
+    maxToolOutputChars: 1_000, teamwork: true, teamWaitMs: 45_000,
   })
   await fiber
   return { ctx, cwd, approvals, fiber, agents }
@@ -109,11 +117,11 @@ describe('llm-acp', () => {
   it('lists one model per agent and unregisters on unload', async () => {
     const { ctx, fiber } = await setup()
     expect(ctx.llm.listProviders()).toContainEqual({ id: 'fake', name: 'Fake agent' })
-    expect(await ctx.llm.listModels('fake')).toEqual([{ provider: 'fake', id: 'agent', name: 'Fake agent', inputModalities: ['text'] }])
+    expect(await ctx.llm.listModels('fake')).toEqual([{ provider: 'fake', id: 'agent', name: 'Fake agent' }])
     const prepared = await ctx.llm.prepareCall({ provider: 'fake', model: 'agent' })
     expect(prepared.context).toEqual({ contextWindow: 1000 })
     expect(prepared.retryPolicy).toMatchObject({ mode: 'normal', maxRetries: 0 })
-    await expect(ctx.llm.prepareCall({ provider: 'fake', model: 'other' })).rejects.toThrow(/serves only model "agent"/)
+    await expect(ctx.llm.prepareCall({ provider: 'fake', model: 'other' })).rejects.toThrow(/does not offer model "other"/)
     await fiber.dispose()
     expect(ctx.llm.listProviders().map(provider => provider.id)).not.toContain('fake')
   })
@@ -123,7 +131,7 @@ describe('llm-acp', () => {
     const first = await collect(ctx, [user('hello')])
     expect(textOf(first, 'reasoning')).toBe('thinking\n> read: Read README.md\n\nPlan:\n[x] answer\n')
     expect(textOf(first, 'text')).toBe(`prompt 1; blocks 1; cwd ${cwd}; permission none; first hello`)
-    expect(first.at(-1)).toEqual({ type: 'finish', reason: { kind: 'stop' } })
+    expect(first.at(-1)).toMatchObject({ type: 'finish', reason: { kind: 'stop' } })
 
     const second = await collect(ctx, [user('hello'), reply('earlier'), user('again')])
     expect(textOf(second, 'text')).toBe(`prompt 2; blocks 1; cwd ${cwd}; permission none; first again`)
@@ -163,7 +171,7 @@ describe('llm-acp', () => {
     const { ctx, fiber } = await setup({ env: { FAKE_PERMISSION: '1', FAKE_CANCEL_ON_REJECT: '1' }, permission: 'reject' })
     const chunks = await collect(ctx, [user('go')])
     expect(textOf(chunks, 'text')).toBe('stopped after rejection')
-    expect(chunks.at(-1)).toEqual({ type: 'finish', reason: { kind: 'stop' } })
+    expect(chunks.at(-1)).toMatchObject({ type: 'finish', reason: { kind: 'stop' } })
     await fiber.dispose()
   })
 
@@ -289,7 +297,10 @@ describe('llm-acp', () => {
 
   it('rejects invalid configuration at load', () => {
     const route = { provider: 'a', name: 'A', command: 'x', args: [], env: {}, permission: 'ask' as const, contextWindow: 1 }
-    const base = { disposeEofGraceMs: 1, disposeGraceMs: 1 }
+    const base = {
+      disposeEofGraceMs: 1, disposeGraceMs: 1, cancelGraceMs: 1, discoverModels: false, discoveryTimeoutMs: 1,
+      discoveryCommandsMs: 1, toolAnnounceDelayMs: 1, maxToolOutputChars: 1, teamwork: true, teamWaitMs: 45_000,
+    }
     expect(() => { assertConfig({ ...base, agents: [] }) }).toThrow(/at least one agent/)
     expect(() => { assertConfig({ ...base, agents: [route, route] }) }).toThrow(/configured twice/)
     expect(() => { assertConfig({ ...base, agents: [{ ...route, provider: '' }] }) }).toThrow(/empty/)

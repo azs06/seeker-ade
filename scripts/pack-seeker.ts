@@ -6,34 +6,48 @@
  * npm installs the released DeepSeek Harness packages for the user's
  * platform. It bundles, under its own `node_modules`, the built packages that
  * the release does not contain or that this fork changes: `dsh-llm-acp`,
- * `dsh-ui-brand-seeker`, and `dsh-api-workspace-controller`. Their manifests
- * lose their dependency fields; the launcher's `dependencies` list their
- * runtime dependencies so that npm installs one shared copy beside
- * `@deepseek-ai/dsh`. The overlays are copied from
- * `apps/cli/config/examples/` with the bundled plugins named by path, and the
- * Workspace controller row replaced by the bundled copy, because the released
- * controller has no `documentsSubdirectory` setting.
+ * `dsh-ui-brand-seeker`, `dsh-ui-model-picker-seeker`, `dsh-network-access`,
+ * and the packages in `REPLACED`. Their manifests lose their dependency
+ * fields; the launcher's `dependencies` list their runtime dependencies so
+ * that npm installs one shared copy beside `@deepseek-ai/dsh`. The overlays are copied from
+ * `apps/cli/config/examples/` with the bundled plugins named by path, and each
+ * row in `REPLACED` disabled in favor of a row that loads the bundled copy.
  *
  * Usage: `pnpm run seeker:pack [--out <dir>]`, after `pnpm seeker build`.
  * Writes `<out>/package/` and `<out>/seeker-ade-<version>.tgz`; `<out>`
  * defaults to `dist-seeker/`. Fails when a bundled package has no built
  * `lib/`, or when an overlay no longer contains a line this script rewrites.
+ * Before raising the DeepSeek Harness version, compare each package in
+ * `REPLACED` with its release: it runs beside released packages.
  */
+import { stripTypeScriptTypes } from 'node:module'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execa } from 'execa'
 
 /** Version of the `seeker-ade` npm package, independent of the DeepSeek Harness version it runs. */
-const SEEKER_VERSION = '0.1.0'
+const SEEKER_VERSION = '0.2.0'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+/** Bundled packages that run in place of a released one, by the id of the row they replace. */
+const REPLACED = {
+  // The released controller has no `documentsSubdirectory` setting.
+  'workspace-controller': 'packages/api/workspace-controller',
+  // The released Hero has no `conversation.hero.headline` Slot for the Seeker ADE greeting.
+  'ui-conversation': 'packages/client/ui-conversation',
+  // The released command list refreshes once per command an agent registers, which logs React error 185.
+  'ui-commands': 'packages/client/ui-commands',
+}
 
 /** Workspace packages bundled into `seeker-ade`, by package directory. */
 const BUNDLED = [
   'packages/experimental/llm-acp',
   'packages/experimental/ui-brand-seeker',
-  'packages/api/workspace-controller',
+  'packages/experimental/ui-model-picker-seeker',
+  'packages/experimental/network-access',
+  ...Object.values(REPLACED),
 ]
 
 /** Manifest fields read from a workspace package. */
@@ -137,22 +151,29 @@ for (const directory of BUNDLED) {
 
 const examples = join(repoRoot, 'apps/cli/config/examples')
 let ade = readFileSync(join(examples, 'ade.overlay.yml'), 'utf8')
-for (const name of ['@deepseek-ai/dsh-llm-acp', '@deepseek-ai/dsh-ui-brand-seeker']) {
+for (const name of ['llm-acp', 'ui-brand-seeker', 'ui-model-picker-seeker', 'network-access'].map(short => `@deepseek-ai/dsh-${short}`)) {
   ade = rewrite(ade, `name: '${name}'`, `name: './node_modules/${name}/lib/index.js'`)
 }
-ade = rewrite(ade, '- id: workspace-controller\n  config:\n    documentsSubdirectory: seeker-ade\n', [
-  '- id: workspace-controller',
-  '  disabled: true',
-  '- insert:',
-  '    - id: seeker-workspace-controller',
-  "      name: './node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/index.js'",
-  '      config:',
-  '        documentsSubdirectory: seeker-ade',
-  '',
-].join('\n'))
+ade = rewrite(ade, '- id: workspace-controller\n  config:\n    documentsSubdirectory: seeker-ade\n', '')
+for (const [id, directory] of Object.entries(REPLACED)) {
+  ade += [
+    `- id: ${id}`,
+    '  disabled: true',
+    '- insert:',
+    `    - id: seeker-${id}`,
+    `      name: './node_modules/${manifest(join(repoRoot, directory)).name}/lib/index.js'`,
+    ...id === 'workspace-controller' ? ['      config:', '        documentsSubdirectory: seeker-ade'] : [],
+    '',
+  ].join('\n')
+}
 writeFileSync(join(staging, 'ade.overlay.yml'), ade)
 cpSync(join(examples, 'ade-deepseek.overlay.yml'), join(staging, 'ade-deepseek.overlay.yml'))
 cpSync(join(repoRoot, 'scripts/seeker-npm/bin.mjs'), join(staging, 'bin.mjs'))
+// Node.js does not run TypeScript below node_modules.
+const addresses = 'packages/experimental/network-access/src/addresses.ts'
+writeFileSync(join(staging, 'addresses.mjs'), stripTypeScriptTypes(readFileSync(join(repoRoot, addresses), 'utf8')))
+writeFileSync(join(staging, 'network.mjs'), stripTypeScriptTypes(
+  rewrite(readFileSync(join(repoRoot, 'scripts/seeker-npm/network.ts'), 'utf8'), `from '../../${addresses}'`, "from './addresses.mjs'")))
 cpSync(join(repoRoot, 'scripts/seeker-npm/README.md'), join(staging, 'README.md'))
 cpSync(join(repoRoot, 'LICENSE'), join(staging, 'LICENSE'))
 
@@ -166,7 +187,7 @@ writeFileSync(join(staging, 'package.json'), JSON.stringify({
   type: 'module',
   bin: { 'seeker-ade': 'bin.mjs' },
   engines: manifest(join(repoRoot, 'apps/cli')).engines,
-  files: ['bin.mjs', 'ade.overlay.yml', 'ade-deepseek.overlay.yml', 'README.md', 'LICENSE'],
+  files: ['bin.mjs', 'network.mjs', 'addresses.mjs', 'ade.overlay.yml', 'ade-deepseek.overlay.yml', 'README.md', 'LICENSE'],
   dependencies: sorted,
   bundleDependencies: bundled.sort(),
 }, undefined, 2) + '\n')

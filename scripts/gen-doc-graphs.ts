@@ -155,6 +155,13 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Resumes the Sessions the previous Host process interrupted and serves the recovery card view and decisions.',
   },
   {
+    key: 'networkAccess',
+    pkg: 'network-access',
+    title: 'Network access',
+    mode: 'service',
+    note: 'Opens the Web server to the local network and the tailnet, and serves the settings view and changes.',
+  },
+  {
     key: 'headlessStartup',
     pkg: 'headless',
     title: 'Headless invocation options',

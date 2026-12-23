@@ -228,6 +228,8 @@ const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
   '@deepseek-ai/dsh-device-hub': ['lib/identity.js'],
   // The physical-key protocol is a public entry usable without the browser service.
   '@deepseek-ai/dsh-client-shortcuts': ['lib/protocol.js'],
+  // The effort id format is a public entry the model picker inlines without the ACP adapter.
+  '@deepseek-ai/dsh-llm-acp': ['lib/ultracode.js'],
   // The Feishu entry skill travels with the package; the guides it indexes stay in lark-cli.
   '@deepseek-ai/dsh-feishu': ['skills'],
   // The WeCom plugin ships its entry skill; the upstream guides it indexes are downloaded at load.

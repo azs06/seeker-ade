@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createMessage } from '@deepseek-ai/dsh-llm'
 import type { RequestMessage } from '@deepseek-ai/dsh-llm'
-import { ChunkWriter, finishReasonOf, splitPendingInput, toAcpPrompt, transcriptOf, UpdateDescriber } from '../src/translate.ts'
+import { ChunkWriter, finishReasonOf, planPrompt, toAcpPrompt, transcriptOf, UpdateDescriber } from '../src/translate.ts'
 
 const user = (text: string): RequestMessage => ({ role: 'user', content: [{ type: 'text', text }] })
 const assistant = (text: string): RequestMessage => createMessage({
@@ -15,24 +15,26 @@ const injected = (text: string): RequestMessage => createMessage({
   source: { kind: 'model', provider: 'x', model: 'y' },
 })
 
-describe('splitPendingInput', () => {
-  it('returns everything after the last assistant message as input', () => {
-    const messages = [user('a'), assistant('b'), user('c'), user('d')]
-    const { history, input } = splitPendingInput(messages)
-    expect(history).toEqual(messages.slice(0, 2))
-    expect(input).toEqual(messages.slice(2))
+describe('planPrompt', () => {
+  const other = createMessage({
+    role: 'assistant', content: [{ type: 'text', text: 'c' }], source: { kind: 'model', provider: 'codex', model: 'agent' },
   })
 
-  it('treats a conversation without replies as all input', () => {
-    expect(splitPendingInput([user('a')])).toEqual({ history: [], input: [user('a')] })
+  it('separates missed exchanges from the pending input', () => {
+    const messages = [user('q'), assistant('a'), user('r'), other, user('s'), user('t')]
+    expect(planPrompt(messages, { provider: 'claude-code', remembers: true })).toEqual({ missed: messages.slice(2, 4), input: messages.slice(4) })
+    expect(planPrompt(messages, { provider: 'claude-code', remembers: false })).toEqual({ missed: messages.slice(0, 4), input: messages.slice(4) })
+    expect(planPrompt([user('a')], { provider: 'codex', remembers: true })).toEqual({ missed: [], input: [user('a')] })
   })
 })
 
 describe('toAcpPrompt and transcriptOf', () => {
-  it('forwards only person-typed text and prepends a transcript when given', () => {
-    expect(toAcpPrompt([user('hi'), injected('context'), user('')], 'T')).toEqual([
-      { type: 'text', text: 'T' },
+  it('forwards person-typed text and images only', async () => {
+    const image = { type: 'image', attachment: { attachmentId: 'sha256:0' } }
+    const pictured = { role: 'user', content: [image] } as never
+    expect(await toAcpPrompt([user('hi'), injected('context'), user(''), pictured], () => Promise.resolve({ type: 'text', text: 'shown' }))).toEqual([
       { type: 'text', text: 'hi' },
+      { type: 'text', text: 'shown' },
     ])
   })
 

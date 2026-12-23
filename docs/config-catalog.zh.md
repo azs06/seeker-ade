@@ -2921,6 +2921,22 @@ export interface Config {
   disposeEofGraceMs: number
   /** POSIX SIGTERM-to-SIGKILL grace when terminating an agent (ms). */
   disposeGraceMs: number
+  /** How long an agent may take to acknowledge a cancelled turn before its process is replaced (ms). */
+  cancelGraceMs: number
+  /** Start each agent once in the background to list its models, efforts, and slash commands. */
+  discoverModels: boolean
+  /** Limit on one background listing, including a first package download (ms). */
+  discoveryTimeoutMs: number
+  /** How long a background listing waits for slash commands after the models arrive (ms). */
+  discoveryCommandsMs: number
+  /** Quiet time after a tool call's last update before the call is recorded (ms). */
+  toolAnnounceDelayMs: number
+  /** Recording limit, in characters, for one tool call's output and for its file changes. */
+  maxToolOutputChars: number
+  /** Give each agent tools to ask the other configured agents and their models for help. */
+  teamwork: boolean
+  /** Longest time one team tool call waits for answers; agents limit how long a tool may run (ms). */
+  teamWaitMs: number
 }
 
 /** One ACP agent exposed as a provider route. */
@@ -2948,7 +2964,8 @@ export interface AgentRoute {
 /**
  * How a route answers the agent's permission requests: `ask` routes each one
  * to `ctx.approval` for the Session's agent (rejecting when no answerer is
- * composed), `allow` selects the agent's allow-once option, and `reject`
+ * composed, and allowing once when the person gave the Session full access),
+ * `allow` selects the agent's allow-once option, and `reject`
  * declines.
  */
 export type PermissionPolicy = 'ask' | 'allow' | 'reject'
@@ -3700,6 +3717,32 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-message-feedback -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-network-access -->
+<a id="deepseek-aidsh-network-access"></a>
+
+## `@deepseek-ai/dsh-network-access`
+
+- `inject`: `connection` · `connection.authentication` · `storageDomain` · `typert` · `webServer`
+- `source`: [`packages/experimental/network-access/src/index.ts`](../packages/experimental/network-access/src/index.ts)
+
+```ts config-catalog
+/** Addresses given at startup and choices for the ones opened here. */
+export interface Config {
+  /** Root URL the Web server was started with; when set without `launched`, no address can be opened. */
+  publicUrl?: string
+  /** Root URLs a launcher opened for this run, which Settings shows as on and cannot change. */
+  launched: Partial<Record<NetworkRoute, string>>
+  /** Private IPv4 address for the local network; empty uses the default route's. */
+  lanAddress: string
+  /** HTTPS port on the tailnet name. */
+  tailscalePort: number
+}
+
+/** A way other devices reach the Web server. */
+export type NetworkRoute = 'lan' | 'tailscale'
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-network-access -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-notion -->
 <a id="deepseek-aidsh-notion"></a>
@@ -6844,6 +6887,7 @@ export interface Config {
 | `@deepseek-ai/dsh-tool-session-list` | `tools` · `sessions` · `sessionQuery` · `workspaceRegistry` · `sessionProjections` | [`packages/session-query/tool-session-list/src/index.ts`](../packages/session-query/tool-session-list/src/index.ts) |
 | `@deepseek-ai/dsh-tools` | `systemPrompt` | [`packages/core/tools/src/index.ts`](../packages/core/tools/src/index.ts) |
 | `@deepseek-ai/dsh-ui-brand-seeker` | — | [`packages/experimental/ui-brand-seeker/src/index.ts`](../packages/experimental/ui-brand-seeker/src/index.ts) |
+| `@deepseek-ai/dsh-ui-model-picker-seeker` | — | [`packages/experimental/ui-model-picker-seeker/src/index.ts`](../packages/experimental/ui-model-picker-seeker/src/index.ts) |
 | `@deepseek-ai/dsh-user-questions` | — | [`packages/interaction/user-questions/src/index.ts`](../packages/interaction/user-questions/src/index.ts) |
 | `@deepseek-ai/dsh-webhook` | `agents` · `agentDefaultModel` · `agentPresets` · `permissionPresets` · `sessionTitle` · `workspaceRegistry` | [`packages/experimental/webhook/src/index.ts`](../packages/experimental/webhook/src/index.ts) |
 <!-- END GENERATED config-catalog:no-config -->

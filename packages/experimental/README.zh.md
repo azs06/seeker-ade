@@ -53,6 +53,8 @@ kind: "package-group"
 | [`session-title-all-prompts-llm`](session-title-all-prompts-llm/README.zh.md) | 根据所有人类提示生成会话标题 | — |
 | [`llm-acp`](llm-acp/README.md) | 将 Claude Code、Codex、pi、opencode 等 ACP 智能体作为可选模型路由 | — |
 | [`ui-brand-seeker`](ui-brand-seeker/README.md) | Seeker ADE name and placeholder dolphin mark in the Web sidebar and blank home | — |
+| [`network-access`](network-access/README.md) | Web UI access over the local network and Tailscale, with switches in Settings | `ctx.networkAccess` |
+| [`ui-model-picker-seeker`](ui-model-picker-seeker/README.md) | Seeker ADE composer model picker with agents, models, favorites, and reasoning efforts side by side | — |
 | [`llm-mock`](llm-mock/README.zh.md) | 返回固定回复、无需密钥的模拟模型路由 | — |
 | [`tool-terminal`](tool-terminal/README.zh.md) | 持久终端工具 | — |
 | [`terminal-panel`](terminal-panel/README.zh.md) | Web 侧栏中的 Agent 终端与只读的用户终端工具 | — |

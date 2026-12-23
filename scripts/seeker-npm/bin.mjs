@@ -3,8 +3,10 @@
  * `seeker-ade`: start the DeepSeek Harness Web UI from the installed
  * `@deepseek-ai/dsh` with the Seeker ADE overlay, keeping data in `~/.seeker`.
  *
- * Usage: `seeker-ade [--deepseek] [--patch <file>]... [dsh web arguments]`.
+ * Usage: `seeker-ade [--deepseek] [--lan[=<address>]] [--tailscale[=<port>]]
+ * [--patch <file>]... [dsh web arguments]`.
  * `--deepseek` adds the overlay that brings back DeepSeek Harness's own agent.
+ * `--lan` and `--tailscale` open the Web UI to other devices (`network.mjs`).
  * Every `--patch` argument is moved ahead of the others, because `dsh` reads
  * its own flags only up to the first one it does not know. `DSH_HOME`, when
  * set, replaces `~/.seeker`. The exit code is the child's; a child stopped by
@@ -15,6 +17,7 @@ import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NetworkAccessError, openNetworkAccess } from './network.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const require = createRequire(import.meta.url)
@@ -47,7 +50,15 @@ if (pendingPatch) rest.push('--patch')
 const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('npm_') && name !== 'INIT_CWD'))
 const home = process.env.DSH_HOME
 const env = { ...inherited, DSH_HOME: home !== undefined && home.trim().length > 0 ? home : join(homedir(), '.seeker') }
-const child = spawn(process.execPath, [dshBin, 'web', ...patches, ...rest], { stdio: 'inherit', env })
+const access = await openNetworkAccess(rest).catch((error) => {
+  if (!(error instanceof NetworkAccessError)) throw error
+  console.error(`seeker-ade: ${error.message}`)
+  process.exit(1)
+})
+const child = spawn(process.execPath, [dshBin, 'web', ...patches, ...access.args], { stdio: 'inherit', env: { ...env, ...access.env } })
 // Ctrl+C reaches the child through the terminal's process group; SIGTERM is addressed to this process alone.
 process.once('SIGTERM', () => child.kill('SIGTERM'))
-child.on('exit', (code) => { process.exitCode = code ?? 1 })
+child.on('exit', (code) => {
+  void access.close()
+  process.exitCode = code ?? 1
+})

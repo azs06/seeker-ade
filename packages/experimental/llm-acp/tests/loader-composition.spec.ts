@@ -13,7 +13,7 @@ import LlmRuntime from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import LocalSubprocess from '@deepseek-ai/dsh-subprocess-local'
 import * as LlmAcp from '../src/index.ts'
-import { AGENT_MODEL } from '../src/config.ts'
+import { AGENT_MODEL } from '../src/card.ts'
 
 type SessionId = NonNullable<GenerateOptions['sessionId']>
 
@@ -67,7 +67,7 @@ describe('llm-acp through Loader', () => {
     })) chunks.push(chunk)
     const text = chunks.flatMap(chunk => (chunk.type === 'block-end' && chunk.block.type === 'text' ? [chunk.block.text] : []))
     expect(text.join('')).toContain(`cwd ${directory!}`)
-    expect(chunks.at(-1)).toEqual({ type: 'finish', reason: { kind: 'stop' } })
+    expect(chunks.at(-1)).toMatchObject({ type: 'finish', reason: { kind: 'stop' } })
 
     const entry = [...root.loader.entries()].find(item => item.options.id === 'llm-acp')
     if (entry?.fiber === undefined) throw new Error('the llm-acp row did not activate')

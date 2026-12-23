@@ -11,7 +11,7 @@ afterEach(() => {
   cleanup()
 })
 
-const HOLES = ['sidebar.brand.mark', 'sidebar.brand.name', 'conversation.hero.brand.mark'] as const
+const HOLES = ['sidebar.brand.mark', 'sidebar.brand.name', 'conversation.hero.brand.mark', 'conversation.hero.headline'] as const
 
 async function bench(declare = true) {
   const ctx = new Context()
@@ -27,7 +27,7 @@ async function bench(declare = true) {
   const slots = ctx.get('slots') as SlotRegistry
   const declareHoles = () => slots.register({
     name: 'root',
-    children: Object.fromEntries(HOLES.map(name => [name, { kind: 'single', scope: 'root' }])),
+    children: Object.fromEntries(HOLES.map(name => [name, { kind: name === 'conversation.hero.headline' ? 'hoc' : 'single', scope: 'root' }])),
   } as never, () => null)
   const disposeHoles = declare ? declareHoles() : undefined
   return { ctx, slots, dictionaries, declareHoles, disposeHoles }
@@ -73,6 +73,15 @@ describe('Seeker browser-brand plugin', () => {
     const [entry] = subject.slots.entries('sidebar.brand.name')
     const Name = entry?.component as () => React.JSX.Element
     expect(render(<Name />).container.textContent).toBe('Seeker ADE')
+  })
+
+  it('shows the plugin name in the browser tab', async () => {
+    document.title = 'DeepSeek Harness'
+    const { ctx } = await bench()
+    const fiber = ctx.plugin({ inject: [...inject], apply })
+    await fiber.await()
+    expect(document.title).toBe('Seeker ADE')
+    await fiber.dispose()
   })
 
   it('renders the dolphin at each requested size in the current text color', () => {

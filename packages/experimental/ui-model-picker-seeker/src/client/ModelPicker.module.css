@@ -1,0 +1,449 @@
+.root {
+  position: relative;
+  min-width: 0;
+}
+
+/* The trigger keeps the composer tool row's chip: 28px high, 13/20 text. */
+.trigger {
+  anchor-name: var(--seeker-model-anchor);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 360px;
+  height: 28px;
+  padding: 0 4px 0 5px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.trigger[aria-expanded='true'] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.trigger:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}
+
+.trigger:disabled {
+  color: var(--dsw-alias-label-dimmed);
+  cursor: default;
+}
+
+/* The composer hides the text when its row is too narrow; the agent mark stays. */
+.triggerName,
+.triggerEffort {
+  display: var(--dsh-composer-model-text-display, block);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The effort gives up its room before the model name does. */
+.triggerEffort {
+  flex-shrink: 1000;
+  color: var(--dsw-alias-label-caption);
+}
+
+.chevron {
+  flex: none;
+  color: var(--dsw-alias-label-caption);
+  transition: transform 120ms ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.letters {
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 500;
+}
+
+/* Placement matches the shared model menu: above the trigger along its right
+   edge, with fallbacks that keep the card inside the window. */
+.picker {
+  box-sizing: border-box;
+  position: fixed;
+  position-anchor: var(--seeker-model-anchor);
+  position-area: top span-left;
+  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 0 8px 12px;
+  align-self: safe end;
+  justify-self: safe end;
+  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline, --seeker-model-tall, --seeker-model-viewport;
+  z-index: 1100;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 176px;
+  grid-template-rows: minmax(0, 1fr);
+  width: min(580px, calc(100vw - 24px));
+  height: min(360px, calc(100dvh - 96px));
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  outline: none;
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+  box-shadow: var(--dsw-elevation-prominent);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+}
+
+@position-try --seeker-model-tall {
+  position-area: span-all span-left;
+  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 0 12px 12px;
+  align-self: safe start;
+}
+
+@position-try --seeker-model-viewport {
+  position-area: span-all;
+  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 12px;
+  align-self: safe start;
+  justify-self: safe start;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0;
+  overflow: hidden auto;
+  border-right: 1px solid var(--dsw-alias-border-l1);
+}
+
+.tab {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.tab[aria-selected='true'] .letters {
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+}
+
+.models,
+.reasoning {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.reasoning {
+  border-left: 1px solid var(--dsw-alias-border-l1);
+}
+
+.models .search,
+.heading {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border: 0 solid var(--dsw-alias-border-l1);
+  border-bottom-width: 1px;
+  border-radius: 0;
+  background: transparent;
+}
+
+.models .search:focus-within {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+.search input {
+  padding: 0;
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .search input {
+    font-size: 16px;
+  }
+}
+
+.headingModel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list,
+.efforts {
+  flex: 1;
+  min-height: 0;
+  padding: 4px;
+  overflow: hidden auto;
+}
+
+.title,
+.empty {
+  padding: 4px 8px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.reasoning .empty {
+  padding: 8px 12px;
+}
+
+.notice {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-state-warn-label);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.notice button {
+  flex: none;
+  align-self: start;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding-right: 8px;
+  border-radius: var(--dsw-radius-md);
+}
+
+.row[data-active] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.model,
+.effort,
+.more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.model {
+  flex: 1;
+  min-width: 0;
+}
+
+.effort {
+  width: 100%;
+}
+
+.effort .name {
+  flex: 1;
+}
+
+.more {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.ultracode {
+  flex: none;
+  padding: 8px 12px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.ultracodeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ultracodeHint {
+  margin: 4px 0 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fixed {
+  flex: none;
+}
+
+.hint {
+  flex: none;
+  color: var(--dsw-alias-label-caption);
+  font-size: 12px;
+}
+
+.star {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.row[data-active] .star,
+.star[aria-pressed='true'],
+.star:focus-visible {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .star {
+    opacity: 1;
+  }
+}
+
+.keys {
+  color: var(--dsw-alias-label-caption);
+}
+
+.tab:focus-visible,
+.effort:focus-visible,
+.more:focus-visible,
+.star:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}
+
+@media (hover: hover) {
+  .trigger:hover:not(:disabled),
+  .tab:hover,
+  .effort:hover,
+  .more:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Without room for three columns, the agents go above the models and the efforts below. */
+@media (max-width: 640px) {
+  .picker {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: min(460px, calc(100dvh - 96px));
+  }
+
+  .rail {
+    flex-direction: row;
+    padding: 4px 6px;
+    overflow: auto hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--dsw-alias-border-l1);
+  }
+
+  .reasoning {
+    border-top: 1px solid var(--dsw-alias-border-l1);
+    border-left: 0;
+  }
+
+  .heading {
+    height: 32px;
+    border-bottom: 0;
+  }
+
+  .efforts {
+    display: flex;
+    flex-wrap: wrap;
+    padding-top: 0;
+  }
+
+  .effort {
+    width: auto;
+  }
+}
+
+/* A short stacked picker takes the window's height, and leaves the Ultracode description to screen readers, to keep models in view. */
+@media (max-width: 640px) and (max-height: 480px) {
+  .picker {
+    height: calc(100dvh - 24px);
+  }
+
+  .ultracodeHint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

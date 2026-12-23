@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Acesso à rede",
+    "description": "Permite que seus outros dispositivos abram a interface Web pela rede local ou pelo Tailscale."
+  }
+}

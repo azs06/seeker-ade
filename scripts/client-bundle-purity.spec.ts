@@ -507,6 +507,8 @@ describe('client bundle purity gate', () => {
 
   it('admits only the pure spill notice entry, not its Host policy', () => {
     expect(resolveId('@deepseek-ai/dsh-spill-policy/notice')).toBeNull()
+    expect(resolveId('@deepseek-ai/dsh-llm-acp/ultracode')).toBeNull()
+    expect(() => resolveId('@deepseek-ai/dsh-llm-acp')).toThrow(/purity/)
     expect(resolveId('@deepseek-ai/dsh-output-retention')).toBeNull()
     expect(() => resolveId('@deepseek-ai/dsh-spill-policy')).toThrow(/purity/)
     expect(() => resolveId('@deepseek-ai/dsh-spill-policy/notice/internal')).toThrow(/purity/)

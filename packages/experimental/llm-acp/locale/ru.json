@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Агенты ACP",
-    "description": "Используйте Claude Code, Codex, pi, opencode или другой агент ACP как выбираемую модель."
+    "description": "Используйте Claude Code, Codex, Gemini CLI, pi, opencode или другой агент ACP как выбираемую модель."
   }
 }

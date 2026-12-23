@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Network access",
+    "description": "Lets your other devices open the Web UI over the local network or Tailscale."
+  }
+}

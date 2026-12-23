@@ -209,6 +209,17 @@ describe('Definition-owned Chat process groups', () => {
     })
   })
 
+  it('categorizes an external agent\'s calls by the kind they report', () => {
+    const kinds = ['edit', 'execute', 'execute', 'delete', 'execute', 'fetch', 'other']
+    const nodes = kinds.map((kind, index): ChatNode<'tool-call'> => {
+      const node = tool(`call-${index}`, index + 2, 'agent_tool')
+      return { ...node, data: { root: { ...node.data.root, args: PartialArguments.fromText(JSON.stringify({ kind, title: 'Work' })) } } }
+    })
+    expect(processActivity(nodes).counts).toEqual([
+      { kind: 'commands', count: 3 }, { kind: 'edit', count: 2 }, { kind: 'webFetch', count: 1 }, { kind: 'tools', count: 1 },
+    ])
+  })
+
   it.each([
     ['read', 'read'], ['read_image', 'readImage'], ['write', 'write'], ['edit', 'edit'], ['apply_patch', 'edit'],
     ['run_code', 'code'], ['cua_run_code', 'code'],

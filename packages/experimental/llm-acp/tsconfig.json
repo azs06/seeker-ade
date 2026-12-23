@@ -1,15 +1,11 @@
 {
-  "extends": "../../../tsconfig.base.json",
-  "compilerOptions": { "rootDir": "src", "outDir": "lib/types" },
-  "include": ["src"],
+  "files": [],
   "references": [
-    { "path": "../../../vendor/cordis" },
-    { "path": "../../../vendor/schemastery" },
-    { "path": "../../core/agent" },
-    { "path": "../../llm/llm" },
-    { "path": "../../subprocess/subprocess" },
-    { "path": "../../util/timeout" },
-    { "path": "../../interaction/user-approval" },
-    { "path": "../../session/working-directory" }
+    {
+      "path": "./tsconfig.host.json"
+    },
+    {
+      "path": "./tsconfig.client.json"
+    }
   ]
 }

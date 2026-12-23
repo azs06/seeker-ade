@@ -346,6 +346,33 @@ Types: [BrowserDetailsReport](../../packages/host/device-hub/README.md#register-
 
 Source: [`packages/host/device-hub/src/index.ts`](../../packages/host/device-hub/src/index.ts)
 
+<a id="ctxnetworkaccess--networkaccess"></a>
+
+### `ctx.networkAccess` — `NetworkAccess`
+
+Host service behind the `networkAccess` Remote namespace.
+
+```ts cordis-catalog
+/**
+ * Stream the open addresses: one view on open, then one after each
+ * coalesced change, until the carrier closes the stream or the service stops.
+ * @param signal - cancellation owned by the Remote stream carrier.
+ * @returns whole-view frames.
+ */
+@Remote({ mode: 'stream' }) async *watch(signal: AbortSignal): AsyncIterable<NetworkAccessView>
+
+/**
+ * Open or close one address now and at every later start. Opening continues
+ * after the call returns; {@link watch} reports its outcome. Opening a failed
+ * address tries again.
+ * @param route - address to change.
+ * @param enabled - whether other devices can use it.
+ */
+@Remote async set(route: NetworkRoute, enabled: boolean): Promise<void>
+```
+
+Source: [`packages/experimental/network-access/src/index.ts`](../../packages/experimental/network-access/src/index.ts)
+
 <a id="ctxremoteconnection--remoteconnection"></a>
 
 ### `ctx.remoteConnection` — `RemoteConnection`

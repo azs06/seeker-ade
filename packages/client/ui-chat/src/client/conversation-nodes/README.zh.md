@@ -260,7 +260,7 @@ description: "Chat 过程分组与活动摘要的明细业务规则。"
 
 ### 工具名分类
 
-分类只使用记录的工具名：不转换大小写、不剥离命名空间、不查 provider，也不根据参数推断。名称按下表从上到下首次命中的规则分类，摘要保留全部非零类别。
+分类只使用记录的工具名：不转换大小写、不剥离命名空间、不查 provider，也不根据参数推断。唯一的例外是 `agent_tool`：[ACP 适配器](../../../../../experimental/llm-acp/README.md)用它记录外部智能体的每次调用，类别由其 `kind` 参数决定。名称按下表从上到下首次命中的规则分类，摘要保留全部非零类别。
 
 | 类别 | 工具名匹配 |
 |---|---|
@@ -276,6 +276,7 @@ description: "Chat 过程分组与活动摘要的明细业务规则。"
 | `subagents` | `subagent`，或以 `subagent_` 开头 |
 | `plan` | `todo_write`、`create_goal`、`update_goal`、`get_goal` |
 | `questions` | `ask_user_question`、`request_user_input` |
+| 按 `kind` 决定 | `agent_tool`：`read` 归入 `read`；`search` 归入 `search`；`edit`、`delete`、`move` 归入 `edit`；`execute` 归入 `commands`；`fetch` 归入 `webFetch`；`think` 归入 `subagents`；`plan` 归入 `plan`；其他 kind 归入 `tools` |
 | `tools` | 其他所有名称，包括 `list_mcp_resources`、`list_mcp_resource_templates`、`read_mcp_resource` |
 
 ### Subagent、后台任务与嵌套调用
