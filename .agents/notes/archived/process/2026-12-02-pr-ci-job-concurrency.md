@@ -1,6 +1,7 @@
 # Agent Note: PR CI job concurrency ceiling
 
 Status: implemented
+Archived: 2026-12-24
 
 ## Problem
 

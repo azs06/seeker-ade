@@ -16,7 +16,7 @@ Publish retained Desktop packages, change an existing release's rollout percenta
 
 ## Use this package
 
-Use [Publish Desktop](../../.github/workflows/desktop-publish.yml) for initial publication and [Rollout & Website](../../.github/workflows/desktop-rollout.yml) for an already published version. The workflows own operator inputs, runner routing, credentials, and approval steps. Rollout installs only this workspace's production dependencies with lifecycle scripts disabled; invoke its entrypoints with Node from this package directory to avoid pnpm's automatic dependency repair.
+This repository has no publication workflow. Upstream uses [Publish Desktop](https://github.com/deepseek-ai/deepseek-harness/blob/master/.github/workflows/desktop-publish.yml) for initial publication and [Rollout & Website](https://github.com/deepseek-ai/deepseek-harness/blob/master/.github/workflows/desktop-rollout.yml) for an already published version. The workflows own operator inputs, runner routing, credentials, and approval steps. Rollout installs only this workspace's production dependencies with lifecycle scripts disabled; invoke its entrypoints with Node from this package directory to avoid pnpm's automatic dependency repair.
 
 Linux x64 publication, rollout and rollback use the test nightly feed. Initial publication uploads the retained AppImage before `nightly-linux.yml`. Selecting production, another channel or a website installer rejects the entire Linux request.
 
