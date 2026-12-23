@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url'
 import { execa } from 'execa'
 
 /** Version of the `seeker-ade` npm package, independent of the DeepSeek Harness version it runs. */
-const SEEKER_VERSION = '0.2.0'
+const SEEKER_VERSION = '0.2.1'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 
