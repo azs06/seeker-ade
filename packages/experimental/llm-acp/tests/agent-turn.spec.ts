@@ -394,7 +394,11 @@ describe('agent settings', () => {
     await vi.waitFor(async () => {
       expect((await ctx.llm.listModels('fake')).map(model => model.id)).toEqual(['agent', 'large', 'small'])
     }, { timeout: 15_000 })
+    const [own] = await ctx.llm.listModels('fake')
+    expect(own).toMatchObject({ name: 'LARGE', badge: { text: { en: 'Default' } } })
+    expect((await ctx.llm.resolveModelInfo('fake', 'agent')).reasoning?.defaultEffort).toBe('medium')
     const info = await ctx.llm.resolveModelInfo('fake', 'large')
+    expect(info.reasoning?.defaultEffort).toBeUndefined()
     expect(info).toMatchObject({ name: 'LARGE', inputModalities: ['text', 'image'], reasoning: { efforts: [{ id: 'low' }, { id: 'medium' }, { id: 'high' }] } })
     const agent = await create('session', { provider: 'fake', model: 'large', reasoningEffort: brandString<ReasoningEffortId>('high') })
     await turn(agent, 'x')
@@ -402,7 +406,27 @@ describe('agent settings', () => {
     agent.model.select({ provider: 'fake', model: 'agent' })
     await turn(agent, 'y')
     expect(report(agent)).toMatchObject({ model: 'default', effort: 'medium' })
+    // One Session's choices never change what the agent's own entry shows.
+    expect((await ctx.llm.listModels('fake'))[0]?.name).toBe('LARGE')
+    expect((await ctx.llm.resolveModelInfo('fake', 'agent')).reasoning?.defaultEffort).toBe('medium')
     await expect(ctx.llm.prepareCall({ provider: 'fake', model: 'missing' })).rejects.toThrow(/does not offer model "missing"/u)
+  })
+
+  it('returns a restored session to the agent\'s own model and effort when its own entry is selected', async () => {
+    const store = join(realpathSync(mkdtempSync(join(tmpdir(), 'llm-acp-store-'))), 'sessions')
+    cleanups.push(() => { rmSync(join(store, '..'), { recursive: true, force: true }) })
+    const { ctx, create } = await boot({ env: { FAKE_STORE: store, FAKE_KEPT: '1' } })
+    const agent = await create()
+    await turn(agent, 'first')
+    const messages = [...agent.session.deriveMessages(), say('second')]
+    ctx.emit(agent as never, 'agent/disposed', { agent } as never)
+    let text = ''
+    for await (const chunk of ctx.llm.stream({ provider: 'fake', model: 'agent', sessionId: agent.id, messages })) {
+      if (chunk.type === 'text-delta') text += chunk.text
+    }
+    expect(JSON.parse(text)).toMatchObject({ resumed: true, model: 'default', effort: 'medium' })
+    // The restored session's earlier choice is not taken for the agent's own.
+    expect((await ctx.llm.resolveModelInfo('fake', 'agent')).reasoning?.defaultEffort).toBe('medium')
   })
 
   it('keeps the default entry when the agent refuses a session', async () => {

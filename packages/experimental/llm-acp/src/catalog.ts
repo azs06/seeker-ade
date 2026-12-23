@@ -5,11 +5,13 @@
  */
 import type { AvailableCommand } from '@agentclientprotocol/sdk'
 import type { AcpConnection } from './connection.ts'
-import { explicitChoices, type AgentOptions } from './options.ts'
+import { explicitChoices, type AgentOptions, type ConfiguredChoices } from './options.ts'
 
 /** Known offer of one agent. */
 export interface AgentOffer {
   readonly options: AgentOptions
+  /** The agent's own model and effort in its latest new session. */
+  readonly configured: ConfiguredChoices
   readonly images: boolean
   readonly commands: readonly AvailableCommand[]
 }
@@ -28,9 +30,9 @@ export interface AgentCatalogOptions {
   readonly onChange: (provider: string) => void
 }
 
-/** The fields selectors show; a session's current choices are left out. */
-function selectable({ options, images }: AgentOffer): string {
-  return JSON.stringify([explicitChoices(options.model), explicitChoices(options.effort), images])
+/** The fields selectors show; choices a person made in one session are left out. */
+function selectable({ options, configured, images }: AgentOffer): string {
+  return JSON.stringify([explicitChoices(options.model), explicitChoices(options.effort), configured, images])
 }
 
 /** Offers keyed by provider. */
@@ -59,7 +61,8 @@ export class AgentCatalog {
   learn(provider: string, connection: AcpConnection): void {
     const previous = this.offers.get(provider)
     const commands = connection.commands.length > 0 ? connection.commands : previous?.commands ?? []
-    const offer: AgentOffer = { options: connection.options, images: connection.images, commands }
+    const configured = connection.configured ?? previous?.configured ?? {}
+    const offer: AgentOffer = { options: connection.options, configured, images: connection.images, commands }
     this.offers.set(provider, offer)
     if (previous === undefined || selectable(previous) !== selectable(offer)
       || JSON.stringify(previous.commands) !== JSON.stringify(commands)) this.options.onChange(provider)

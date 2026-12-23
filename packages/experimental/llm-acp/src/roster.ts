@@ -3,7 +3,7 @@
  * `@codex`, or `@opus:opencode`, among what the configured agents offer.
  * @module @deepseek-ai/dsh-llm-acp/roster
  */
-import { AGENT_DEFAULT, type AgentSelect } from './options.ts'
+import { AGENT_DEFAULT, configuredModelName, type AgentSelect } from './options.ts'
 
 /** One configured agent and the models it reported. */
 export interface RosterAgent {
@@ -81,7 +81,7 @@ export function describeRoster(roster: readonly RosterAgent[], search = ''): str
     if (models === undefined) return `@${provider} (${name}): models not known; ask it by this name`
     const listed = models.choices.filter(choice => choice.id !== AGENT_DEFAULT)
     if (wanted === '') {
-      const current = models.choices.find(choice => choice.id === models.current)?.name ?? models.current
+      const current = configuredModelName(models, models.current) ?? 'its default model'
       return `@${provider} (${name}): uses ${current}; offers ${listed.length} models`
     }
     const matches = listed.filter(choice => [choice.id, choice.name, choice.description ?? ''].some(text => plain(text).includes(wanted)))

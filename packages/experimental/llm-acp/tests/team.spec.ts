@@ -112,7 +112,7 @@ describe('agents asking agents', () => {
     const go = join(dir, 'go')
     const { agent, asked } = await boot({ env: { FAKE_GO: go }, config: { teamWaitMs: 1_500 } })
     const ask = tool('ask_agents', { agents: ['helper'], task: 'slow' })
-    send(agent, `${ask} ${ask} ${tool('wait_for_agents')} ${tool('wait_for_agents')} ${tool('wait_for_agents')}`)
+    send(agent, `${ask} ${ask} ${`${tool('wait_for_agents')} `.repeat(6)}`)
     await vi.waitFor(() => { expect(log(agent)).toContain('still working on an earlier task') }, { timeout: 15_000 })
     writeFileSync(go, '')
     await idle(agent)
@@ -122,7 +122,7 @@ describe('agents asking agents', () => {
     expect(later.filter(line => line.includes('"prompts":1'))).toHaveLength(1)
     expect(later.at(-1)).toBe('No agent is working on a task.')
     expect(asked).toHaveLength(2)
-  })
+  }, 20_000)
 
   it('stops the agents when the turn ends, and lets them be asked again', async () => {
     const { agent, asked, ctx } = await boot({ config: { discoverModels: false } })
@@ -149,7 +149,7 @@ describe('agents asking agents', () => {
   it('lists agents and matching models', async () => {
     const { agent, asked } = await boot()
     const [all, matching] = await run(agent, `${tool('list_agents')} ${tool('list_agents', { search: 'larg' })}`)
-    expect(all).toContain('@helper (Helper): uses DEFAULT; offers 2 models')
+    expect(all).toContain('@helper (Helper): uses LARGE; offers 2 models')
     expect(matching).toContain('@second (Second): @large:second — LARGE')
     expect(asked).toEqual([])
   })
@@ -200,7 +200,7 @@ describe('names', () => {
 
   it('describes unknown listings and agents without a match', () => {
     expect(describeRoster(roster).split('\n').at(-1)).toBe('@pi (pi): models not known; ask it by this name')
-    expect(describeRoster(roster)).toContain('@gemini (Gemini CLI): uses auto; offers 2 models')
+    expect(describeRoster(roster)).toContain('@gemini (Gemini CLI): uses its default model; offers 2 models')
     expect(describeRoster(roster, 'neon')).toContain('@codex (Codex): no matching model')
   })
 })

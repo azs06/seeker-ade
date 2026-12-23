@@ -28,6 +28,12 @@ export interface AgentOptions {
   readonly mode?: AgentSelect
 }
 
+/** The agent's own model and effort, before a person chose others. */
+export interface ConfiguredChoices {
+  readonly model?: string
+  readonly effort?: string
+}
+
 /** Drop the description key when the agent sends none. */
 function choice(id: string, name: string, description: string | null | undefined): AgentChoice {
   return { id, name, ...description === undefined || description === null || description === '' ? {} : { description } }
@@ -78,4 +84,17 @@ export const AGENT_DEFAULT = 'default'
  */
 export function explicitChoices(select: AgentSelect | undefined): readonly AgentChoice[] {
   return select?.choices.filter(item => item.id !== AGENT_DEFAULT) ?? []
+}
+
+/**
+ * Name the model an agent uses when the person chooses none.
+ * @param select - the agent's models, when it offers a choice.
+ * @param configured - id of the agent's own model.
+ * @returns the model's name, or `undefined` when the agent does not say which model it is.
+ */
+export function configuredModelName(select: AgentSelect | undefined, configured: string | undefined): string | undefined {
+  const own = select?.choices.find(item => item.id === configured)
+  if (own === undefined || own.id !== AGENT_DEFAULT) return own?.name
+  // A default entry names its model only in its description, such as "Opus 5.6".
+  return explicitChoices(select).find(item => item.name === own.description)?.name
 }

@@ -11,7 +11,7 @@ import type {} from '@deepseek-ai/dsh-attachment'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { LlmAdapter, LlmError, offloadedImageText, resolveRetryPolicy, textOnlyImageText } from '@deepseek-ai/dsh-llm'
 import type {
-  GenerateOptions, ImageBlock, LlmModelInfo, LlmProviderInfo, LlmResolvedModelInfo, PreparedAdapterCall, ReasoningEffortId,
+  GenerateOptions, ImageBlock, LlmModelBadge, LlmModelInfo, LlmProviderInfo, LlmResolvedModelInfo, PreparedAdapterCall, ReasoningEffortId,
   RequestMessage, ResolvedRetryPolicy, StreamChunk, ToolCallId,
 } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
@@ -23,7 +23,7 @@ import { AGENT_MODEL, AGENT_TOOL, field } from './card.ts'
 import { AgentCatalog, type AgentOffer } from './catalog.ts'
 import { AcpConnection, type AcpConnectionSpec } from './connection.ts'
 import type { AgentRoute, Config } from './index.ts'
-import { explicitChoices } from './options.ts'
+import { configuredModelName, explicitChoices } from './options.ts'
 import { describeRoster, type RosterAgent, type Teammate } from './roster.ts'
 import { planPrompt, toAcpPrompt, transcriptOf } from './translate.ts'
 import { AgentTeam } from './team.ts'
@@ -45,6 +45,11 @@ function selectOption(request: RequestPermissionRequest, kinds: readonly string[
     : { outcome: { outcome: 'selected', optionId: option.optionId } }
 }
 
+/** Marks the entry that keeps the agent's own model. */
+const OWN_MODEL: LlmModelBadge = {
+  text: { en: 'Default', zh: '默认', ja: 'デフォルト', es: 'Predeterminado', fr: 'Par défaut', de: 'Standard', ru: 'По умолчанию', pt: 'Padrão' },
+  tone: 'neutral',
+}
 const ALLOW = ['allow_once', 'allow_always']
 const REJECT = ['reject_once', 'reject_always']
 /** Kinds of remote tool calls that a teammate without edit permission may not run. */
@@ -146,7 +151,9 @@ export class AcpAgentAdapter extends LlmAdapter {
       name: choice.name,
       ...choice.description === undefined ? {} : { description: choice.description },
     }))
-    return Promise.resolve([this.modelInfo(provider), ...models])
+    const own = this.modelInfo(provider)
+    // The badge tells the entry apart from the listed model of the same name.
+    return Promise.resolve([this.ownModelName(provider) === undefined ? own : { ...own, badge: OWN_MODEL }, ...models])
   }
 
   override async resolveModel(provider: string, model: string, signal?: AbortSignal): Promise<LlmResolvedModelInfo> {
@@ -162,12 +169,16 @@ export class AcpAgentAdapter extends LlmAdapter {
       name: effort.name,
       ...effort.description === undefined ? {} : { description: effort.description },
     }))
+    // Another model may start with another effort, which the agent reports only once that model is in use.
+    const own = model === AGENT_MODEL ? efforts.find(effort => effort.id === offer?.configured.effort) : undefined
+    const reasoning = { efforts, ...own === undefined ? {} : { defaultEffort: own.id } }
+    const info = this.modelInfo(provider)
     return {
-      ...this.modelInfo(provider),
+      ...info,
       id: model,
-      name: choice?.name ?? (model === AGENT_MODEL ? this.route(provider).name : model),
+      name: choice?.name ?? (model === AGENT_MODEL ? info.name : model),
       context: { contextWindow: this.route(provider).contextWindow },
-      ...efforts.length === 0 ? {} : { reasoning: { efforts } },
+      ...efforts.length === 0 ? {} : { reasoning },
     }
   }
 
@@ -238,11 +249,16 @@ export class AcpAgentAdapter extends LlmAdapter {
   private async applyChoices(
     route: AgentRoute, sessionId: string, connection: AcpConnection, options: GenerateOptions<string>,
   ): Promise<void> {
-    const model = options.model === AGENT_MODEL ? undefined : options.model
-    if (!await connection.select('model', model)) {
+    const own = options.model === AGENT_MODEL
+    const configured = this.catalog.get(route.provider)?.configured
+    // A restored session still has the person's earlier choices, so the agent's own ones are named explicitly.
+    const restore = connection.resumed ? configured : undefined
+    if (!await connection.select('model', own ? restore?.model : options.model) && !own) {
       throw new LlmError(`${route.name} does not offer model "${options.model}"`, 'INVALID_REQUEST')
     }
-    if (!await connection.select('effort', options.reasoningEffort)) {
+    // The agent's own effort may differ in this directory, so a new session keeps it.
+    const keeps = own && !connection.resumed && options.reasoningEffort === configured?.effort
+    if (!await connection.select('effort', keeps ? undefined : options.reasoningEffort ?? restore?.effort)) {
       this.ctx.logger.warn('llm-acp: %s keeps its own effort because model %s does not accept %s', route.name, options.model, options.reasoningEffort)
     }
     const mode = this.modes.get(this.keyOf(route.provider, sessionId))
@@ -298,8 +314,10 @@ export class AcpAgentAdapter extends LlmAdapter {
     const known = async ({ provider, name }: AgentRoute, signal: AbortSignal): Promise<RosterAgent> => {
       // An unfinished listing leaves the agent reachable by its own name.
       await Promise.allSettled([this.settleCatalog(provider, signal)])
-      const models = this.catalog.get(provider)?.options.model
-      return { provider, name, ...models === undefined ? {} : { models } }
+      const offer = this.catalog.get(provider)
+      const models = offer?.options.model
+      const current = offer?.configured.model ?? models?.current
+      return { provider, name, ...models === undefined || current === undefined ? {} : { models: { ...models, current } } }
     }
     const roster = (signal: AbortSignal): Promise<RosterAgent[]> =>
       Promise.all([...this.routes.values()].map(item => known(item, signal)))
@@ -501,8 +519,14 @@ export class AcpAgentAdapter extends LlmAdapter {
     return route
   }
 
+  /** Name of the model the agent's own settings choose, when the agent reports it. */
+  private ownModelName(provider: string): string | undefined {
+    const offer = this.catalog.get(provider)
+    return configuredModelName(offer?.options.model, offer?.configured.model)
+  }
+
   private modelInfo(provider: string): LlmModelInfo {
-    const info: LlmModelInfo = { provider, id: AGENT_MODEL, name: this.route(provider).name }
+    const info: LlmModelInfo = { provider, id: AGENT_MODEL, name: this.ownModelName(provider) ?? this.route(provider).name }
     const offer = this.catalog.get(provider)
     if (offer === undefined) return info
     return { ...info, inputModalities: offer.images ? ['text', 'image'] : ['text'] }

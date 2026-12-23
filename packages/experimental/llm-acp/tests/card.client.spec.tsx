@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { AGENT_TOOL } from '../src/card.ts'
 import type { AgentToolOutcome } from '../src/card.ts'
+import { ModelLabel, type ModelLabelInjected } from '../src/client/ModelLabel.tsx'
 import { AgentToolCard } from '../src/client/AgentToolCard.tsx'
 import { apply, inject } from '../src/client/index.ts'
 import { diffLabels, terminalLabels } from '../src/client/labels.ts'
@@ -154,9 +155,13 @@ describe('AgentToolCard', () => {
     const catalog = vi.fn()
       .mockResolvedValueOnce({ ok: true, value: { groups: [{ id: 'codex', name: 'Codex', models: [{ id: 'agent', name: 'Codex' }] }] } })
       .mockResolvedValueOnce({ ok: false, error: { code: 'gone', message: 'no host' } })
-    const scope = { effect: (run: () => void) => { run() }, inputTriggers: { registerSource }, remote: { models: { catalog } } }
+    const slots = { inject: (_name: string, run: () => void) => { run() }, register }
+    const scope = {
+      effect: (run: () => void) => { run() }, inputTriggers: { registerSource }, remote: { models: { catalog } }, slots,
+      locale: { resolveText: (text: string) => text },
+    }
     apply({
-      slots: { inject: (_name: string, run: () => void) => { run() }, register },
+      slots,
       inject: (_names: string[], run: (ctx: object) => void) => { run(scope) },
     } as never)
     expect(registerSource).toHaveBeenCalledOnce()
@@ -166,6 +171,31 @@ describe('AgentToolCard', () => {
     await expect(source.candidates({} as never, request)).rejects.toThrow('gone: no host')
     expect(inject).toEqual(['slots'])
     expect(register).toHaveBeenCalledWith({ name: 'tool.call.toolview', key: AGENT_TOOL, locale: 'conversation' }, AgentToolCard)
+    expect(register.mock.calls.at(-1)?.[1]).toBe(ModelLabel)
+    const label = register.mock.calls.at(-1)?.[0] as { inject: () => ModelLabelInjected }
+    expect(label.inject().resolveText('Default')).toBe('Default')
+  })
+
+  it.each([
+    ['trigger', 'agent', 'Opus 5.6', 'Claude Code: Opus 5.6'],
+    ['menu', 'agent', 'Opus 5.6', 'Claude Code: Opus 5.6'],
+    ['option', 'agent', 'Opus 5.6Badge', 'Claude Code: Opus 5.6'],
+    ['trigger', 'other', 'BadgeOpus 5.6', null],
+    ['option', 'other', 'Opus 5.6Badge', null],
+  ] as const)('labels the %s of model %s as %s', (placement, id, text, title) => {
+    const { container } = render(<ModelLabel
+      provider={{ id: 'claude-code', name: 'Claude Code' }} placement={placement} selected resolveText={String}
+      model={{ id, name: 'Opus 5.6', badge: { text: 'Badge', tone: 'neutral' } }}
+    />)
+    expect(container.textContent).toBe(text)
+    expect(container.firstElementChild?.getAttribute('title')).toBe(title)
+  })
+
+  it('labels a model without a badge by its name', () => {
+    const { container } = render(<ModelLabel
+      provider={{ id: 'a', name: 'A' }} model={{ id: 'm', name: 'M' }} placement="trigger" selected resolveText={String}
+    />)
+    expect(container.textContent).toBe('M')
   })
 
   it('offers inspection of an open call', () => {

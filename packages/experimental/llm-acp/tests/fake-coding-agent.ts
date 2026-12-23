@@ -9,6 +9,7 @@
  * running until cancelled; `slow` keeps a command running until `FAKE_GO`
  * exists; `switch` changes to plan mode by itself. Every answer ends with text describing the prompt and settings.
  *
+ * `FAKE_KEPT` restores a session with a model and effort chosen earlier.
  * Environment: `FAKE_STORE` lists session ids across processes, `FAKE_GO`
  * releases `slow`, `FAKE_DEAF=1` ignores cancellation, `FAKE_LOCKED=1` refuses new sessions.
  * `FAKE_LEGACY=1` restores by `session/load`, replaying one old message, and offers modes
@@ -29,7 +30,7 @@ import {
 
 const {
   FAKE_STORE: store, FAKE_GO: go, FAKE_DEAF: deaf, FAKE_LOCKED: locked,
-  FAKE_LEGACY: legacy, FAKE_ALTERNATE: alternate, FAKE_STALL: stall,
+  FAKE_LEGACY: legacy, FAKE_ALTERNATE: alternate, FAKE_STALL: stall, FAKE_KEPT: kept,
 } = process.env
 /** Tool server the client offered. */
 let tools: McpServer | undefined
@@ -44,9 +45,11 @@ let prompts = 0
 let cancel: (() => void) | undefined
 let sessionId = ''
 
+/** The default entry names its model as Claude Code's does. */
+const descriptions: Record<string, string | undefined> = { default: 'LARGE', large: 'Slower', high: 'Slower' }
 const select = (id: keyof typeof settings, category: string, values: readonly string[]): SessionConfigOption => ({
   type: 'select', id, name: id, category, currentValue: settings[id],
-  options: values.map(value => ({ value, name: value.toUpperCase(), ...['large', 'high'].includes(value) ? { description: 'Slower' } : {} })),
+  options: values.map(value => ({ value, name: value.toUpperCase(), description: descriptions[value] ?? null })),
 })
 const configOptions = (): SessionConfigOption[] => [
   select('model', 'model', reduced ? ['default'] : ['default', 'large', 'small']),
@@ -63,6 +66,7 @@ const sessionState = () => ({
 const restore = (id: string): void => {
   if (store === undefined || !readFileSync(store, 'utf8').split('\n').includes(id)) throw RequestError.resourceNotFound(id)
   resumed = true
+  if (kept !== undefined) Object.assign(settings, { model: 'large', effort: 'high' })
   sessionId = id
 }
 

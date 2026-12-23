@@ -26,6 +26,9 @@
       "path": "../../client/ui-input-trigger"
     },
     {
+      "path": "../../client/ui-model-selection"
+    },
+    {
       "path": "../../client/ui-primitives"
     },
     {

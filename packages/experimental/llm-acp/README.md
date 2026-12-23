@@ -90,7 +90,7 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 
 - **One agent process per Session and route.** The first message in a Session starts the agent in the Session's working directory and opens one ACP session; later messages continue it. Disposing the Harness agent or unloading the plugin stops the process.
 - **Tool cards.** Each tool call the agent reports becomes an `agent_tool` call in the Session log. The card shows a command with its output and exit code, a file change as a diff, a plan as a checklist, and other results as text. A running subagent appears as a reasoning line first, because its nested calls are recorded before it finishes.
-- **Model and effort.** The picker lists the entry `agent`, which keeps the agent's own configured model, followed by the models the agent offers. Efforts come from the agent's current model. The first listing starts each agent once in the background, in the system's temporary directory; an agent that cannot start a session, for example because it is not signed in, keeps only the entry `agent`.
+- **Model and effort.** The picker lists the entry `agent`, which keeps the agent's own configured model, followed by the models the agent offers. Once the agent reports its configured model, the entry carries that model's name, such as **Opus 5.6**, with a **Default** badge in the list, and the composer shows the name with the configured effort. An agent that does not name the model keeps its own name there, and an effort it does not report reads **Default**. Efforts come from the agent's current model. The first listing starts each agent once in the background, in the system's temporary directory; an agent that cannot start a session, for example because it is not signed in, keeps only the entry `agent`.
 - **Slash commands.** `/mode` lists the agent's modes, such as planning, and `/mode <name>` selects one. The agent's own commands, such as `/review`, appear in the command menu of its Sessions. A command whose name contains characters other than lowercase letters, digits, `-`, and `_` is not listed.
 - **Images.** An agent that accepts images receives them. For other agents, the prompt names the image as unavailable.
 - **Steering.** A message sent while the agent works is delivered as the next prompt within the same turn.
@@ -132,7 +132,7 @@ Failed turns are never retried: the route's retry policy allows no retries becau
 | [`src/commands.ts`](src/commands.ts) | `/mode` and the agent's own slash commands |
 | [`src/translate.ts`](src/translate.ts) | Pure mapping between request messages and ACP prompts, and between ACP updates and stream chunks |
 | [`src/card.ts`](src/card.ts) | Recorded call facts shared by the Host and the card |
-| [`src/client/`](src/client/) | The Web card, which uses the conversation's labels and the shared diff and terminal blocks, and the `@` menu entries |
+| [`src/client/`](src/client/) | The Web card, which uses the conversation's labels and the shared diff and terminal blocks, the label of the agent's own model, and the `@` menu entries |
 
 ### Request mapping
 
@@ -209,6 +209,7 @@ Calls append to the history. Selecting a Harness model removes `agent_tool` from
 - **Read-only is a request**: an agent whose own settings let it edit without asking can still change files while it reviews.
 - **pi can be asked but cannot ask**: its adapter accepts no tool servers.
 - **Images only**: files and other attachments are not forwarded; mention a path instead, and the agent reads it.
+- **Configured choices of the latest new session**: a project whose agent settings choose another model or effort changes the name and effort shown for the entry `agent` in every Session.
 - **Efforts of the current model**: the picker shows the efforts the agent reported for its current model; an effort that the chosen model does not accept is ignored.
 - **`/mode` is not stored**: after a restart, the agent starts in its own default mode.
 - **No context reading**: the agent's token and context usage is not shown.

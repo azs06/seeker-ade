@@ -23,7 +23,7 @@ import {
 } from '@agentclientprotocol/sdk'
 import { LlmError } from '@deepseek-ai/dsh-llm'
 import type { SubprocessHandle, SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
-import { readOptions, type AgentOptions, type AgentSelect } from './options.ts'
+import { readOptions, type AgentOptions, type AgentSelect, type ConfiguredChoices } from './options.ts'
 
 /** Resolved launch facts for one agent process. */
 export interface AcpConnectionSpec {
@@ -118,6 +118,8 @@ export class AcpConnection {
   /** Settings this client changed, with the agent's own value to restore. */
   private readonly initial = new Map<AgentSetting, string>()
   private currentOptions: AgentOptions
+  /** The agent's own choices; absent for a restored session, which keeps earlier choices of the person. */
+  readonly configured: ConfiguredChoices | undefined
   private currentCommands: readonly AvailableCommand[] = []
   /** Id of the remote session, valid only for this agent and directory. */
   readonly sessionId: string
@@ -137,6 +139,9 @@ export class AcpConnection {
     this.resumed = session.resumed
     this.images = session.images
     this.currentOptions = session.options
+    const { model, effort } = session.options
+    const chosen = { ...model === undefined ? {} : { model: model.current }, ...effort === undefined ? {} : { effort: effort.current } }
+    this.configured = session.resumed ? undefined : chosen
   }
 
   /** Models, efforts, and modes the agent offers now. */
