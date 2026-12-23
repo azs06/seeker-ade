@@ -68,7 +68,7 @@ None; this package neither assembles nor sends a provider request.
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Placeholder artwork** — the dolphin is a simple single-color drawing meant to be replaced by final artwork.
-- **The greeting needs the headline Slot** — the chat page of the released DeepSeek Harness 0.3.0-rc.3, which `npx seeker-ade` uses, does not declare `conversation.hero.headline`, so it still shows the DeepSeek Harness headline and **Preview** badge there.
+- **The greeting needs the headline Slot** — the released `dsh-client-ui-conversation` 0.3.0-rc.3 does not declare `conversation.hero.headline`, so with it the home shows the DeepSeek Harness headline and **Preview** badge. The `seeker-ade` package that `pnpm run seeker:pack` writes carries this checkout's copy instead.
 - **The browser title and icons are separate** — the title comes from `DSH_CLIENT_TITLE` at build time, or from this plugin's replacement on a published build; the favicon in a running tab comes from this plugin, while the install icons and the installed Web app's name are files in `apps/web/public`, and the app icons are rendered from `apps/desktop/resources/icon.svg`.
 - **Installer banners are separate files** — the Windows installer pages use the bitmaps in `apps/desktop/installer/assets`, which carry the same placeholder dolphin and must be redrawn with the final artwork.
 

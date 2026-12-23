@@ -28,7 +28,7 @@ At launch, Seeker ADE starts each agent once in the background to list its model
 
 ## What is inside
 
-This package starts the released `@deepseek-ai/dsh` with the Seeker ADE overlays. It carries three plugins the release does not include in this form: the ACP agent adapter, the Seeker ADE brand, and a Workspace controller that names the Documents folder. The browser tab title and favicon come from the brand plugin at run time; the install icons and the name of an installed Web app are still DeepSeek Harness's.
+This package starts the released `@deepseek-ai/dsh` with the Seeker ADE overlays. It carries six plugins the release does not include in this form: the ACP agent adapter, the Seeker ADE brand, the model picker, a Workspace controller that names the Documents folder, a chat page that shows the Seeker ADE greeting, and a slash command list that handles many agent commands at once. The last three replace released plugins, so an overlay that changes one of them names the row `seeker-workspace-controller`, `seeker-ui-conversation`, or `seeker-ui-commands`. The browser tab title and favicon come from the brand plugin at run time; the install icons and the name of an installed Web app are still DeepSeek Harness's.
 
 ## License
 
