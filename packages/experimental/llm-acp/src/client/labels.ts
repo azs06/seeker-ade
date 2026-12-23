@@ -4,6 +4,9 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 
 type T = TranslateNS<'conversation'>
 
+/* jscpd:ignore-start -- dsh-client-ui-tool builds the same labels but does not
+ * export them, and the npm package runs on its released build. */
+
 /**
  * Localize the diff card.
  * @param t - conversation translator.
@@ -46,3 +49,4 @@ export function terminalLabels(t: T): TerminalBlockLabels {
     expand: n => t('terminal.expandRest', { n }),
   }
 }
+/* jscpd:ignore-end */

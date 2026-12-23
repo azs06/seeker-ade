@@ -45,6 +45,10 @@
         plugins: []
     - id: ui-brand-seeker
       name: '@deepseek-ai/dsh-ui-brand-seeker'
+    # Agents, models, and reasoning efforts side by side in the composer, in
+    # place of the shared model menu.
+    - id: ui-model-picker-seeker
+      name: '@deepseek-ai/dsh-ui-model-picker-seeker'
     # The change request panel, diffs, and worktree Sessions of the official
     # Change requests & worktrees bundle, without its model tool, which an
     # external agent cannot call.

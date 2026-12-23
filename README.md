@@ -9,6 +9,7 @@ Seeker ADE is a fork of [DeepSeek Harness](https://github.com/deepseek-ai/deepse
 - [`dsh-llm-acp`](packages/experimental/llm-acp/README.md), which offers each ACP agent's models, shows its commands and diffs as cards, resumes its sessions, and lets one agent ask the others for help, such as a review.
 - The [ADE overlay](apps/cli/config/examples/ade.overlay.yml), which makes Claude Code and the lean **ADE** mode the defaults, turns on worktree Sessions and the change request panel, and turns off plugins for direct model providers, DeepSeek accounts, uploads, and telemetry.
 - The [Seeker ADE brand](packages/experimental/ui-brand-seeker/README.md): the name and dolphin mark in the sidebar, the home page, and the app icons.
+- The [model picker](packages/experimental/ui-model-picker-seeker/README.md), which shows agents, models, and reasoning efforts side by side and keeps favorite models.
 
 Guide: [Use the Web UI with external coding agents](docs/user/guide/ade.md). Upstream documentation: [https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
 

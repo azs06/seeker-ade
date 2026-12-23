@@ -107,6 +107,7 @@
     { "path": "./packages/experimental/client-ui-sidechat/tsconfig.client.json" },
     { "path": "./packages/experimental/session-inspector" },
     { "path": "./packages/experimental/ui-brand-seeker" },
+    { "path": "./packages/experimental/ui-model-picker-seeker" },
     { "path": "./packages/experimental/client-ui-slot-inspector" },
     { "path": "./packages/experimental/client-ui-forge/tsconfig.client.json" },
     { "path": "./packages/experimental/client-ui-im-connector/tsconfig.client.json" },

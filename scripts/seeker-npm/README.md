@@ -18,7 +18,7 @@ To also use DeepSeek models through DeepSeek Harness's own agent, run `npx seeke
 
 ## What you can do
 
-- Pick the agent, its model, and its reasoning effort in the model picker, and choose a mode such as planning with `/mode`.
+- Pick the agent, its model, and its reasoning effort side by side in the model picker, star the models you use often, and choose a mode such as planning with `/mode`.
 - Let one agent ask others for a review: "Fix this, then get a review from @gpt and @fable". Type `@` to see the agents and the models each one reports.
 - Follow commands, diffs, and plans as cards, and approve the agent's permission requests.
 - Start a Session in its own Git worktree and review local changes and pull requests. GitHub status needs a signed-in `gh`; on Linux, Git information needs the `bubblewrap` package.

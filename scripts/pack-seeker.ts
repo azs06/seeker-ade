@@ -6,10 +6,10 @@
  * npm installs the released DeepSeek Harness packages for the user's
  * platform. It bundles, under its own `node_modules`, the built packages that
  * the release does not contain or that this fork changes: `dsh-llm-acp`,
- * `dsh-ui-brand-seeker`, and `dsh-api-workspace-controller`. Their manifests
- * lose their dependency fields; the launcher's `dependencies` list their
- * runtime dependencies so that npm installs one shared copy beside
- * `@deepseek-ai/dsh`. The overlays are copied from
+ * `dsh-ui-brand-seeker`, `dsh-ui-model-picker-seeker`, and
+ * `dsh-api-workspace-controller`. Their manifests lose their dependency
+ * fields; the launcher's `dependencies` list their runtime dependencies so
+ * that npm installs one shared copy beside `@deepseek-ai/dsh`. The overlays are copied from
  * `apps/cli/config/examples/` with the bundled plugins named by path, and the
  * Workspace controller row replaced by the bundled copy, because the released
  * controller has no `documentsSubdirectory` setting.
@@ -33,6 +33,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BUNDLED = [
   'packages/experimental/llm-acp',
   'packages/experimental/ui-brand-seeker',
+  'packages/experimental/ui-model-picker-seeker',
   'packages/api/workspace-controller',
 ]
 
@@ -137,7 +138,7 @@ for (const directory of BUNDLED) {
 
 const examples = join(repoRoot, 'apps/cli/config/examples')
 let ade = readFileSync(join(examples, 'ade.overlay.yml'), 'utf8')
-for (const name of ['@deepseek-ai/dsh-llm-acp', '@deepseek-ai/dsh-ui-brand-seeker']) {
+for (const name of ['@deepseek-ai/dsh-llm-acp', '@deepseek-ai/dsh-ui-brand-seeker', '@deepseek-ai/dsh-ui-model-picker-seeker']) {
   ade = rewrite(ade, `name: '${name}'`, `name: './node_modules/${name}/lib/index.js'`)
 }
 ade = rewrite(ade, '- id: workspace-controller\n  config:\n    documentsSubdirectory: seeker-ade\n', [

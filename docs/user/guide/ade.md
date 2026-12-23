@@ -49,6 +49,7 @@ With an installed `dsh`, the experimental package must first be available from y
 ```sh
 dsh plugin --profile web add @deepseek-ai/dsh-llm-acp
 dsh plugin --profile web add @deepseek-ai/dsh-ui-brand-seeker
+dsh plugin --profile web add @deepseek-ai/dsh-ui-model-picker-seeker
 dsh web --patch /absolute/path/to/ade.overlay.yml
 ```
 
@@ -58,6 +59,7 @@ These commands use `$DSH_HOME`, or `~/.dsh` when it is unset; set `DSH_HOME` on 
 ## Work with agents
 
 - **Choose an agent.** Pick Claude Code, Codex, Gemini CLI, pi, or opencode in the model picker. The first entry uses the model and effort configured in the agent's own settings, and the composer shows them, for example **Opus 5.6 High**. An agent that does not report them shows its own name or **Default** instead. The agent's other models and reasoning efforts follow once it is installed and signed in.
+- **Find a model quickly.** The [model picker](../../../packages/experimental/ui-model-picker-seeker/README.md) shows agents on the left, the agent's models in the middle, and the reasoning efforts of the model in use on the right. Star the models you use often to keep them under the star at the top left. While the picker is open, Ctrl+1 to Ctrl+9 (Cmd on macOS) choose a listed model.
 - **Ask another agent.** Tell the agent you work with whom to ask, for example "Fix the login bug, then get a review from @gpt and @fable". It asks them itself and continues with their answers. Type `@` to find an agent, or `@` and part of a model name to find a model; the names come from each installed and signed-in agent. The asked agents work in the same directory and change no files unless you ask for that. pi can be asked but cannot ask others. The [agent reference](../../../packages/experimental/llm-acp/README.md#use-this-package) describes names and permissions.
 - **Approve requests.** When an agent asks before running a command or writing a file, the Web UI shows **Reject** and **Allow once**. The agent decides how to continue after a rejection; when it ends the turn as cancelled, the turn completes normally with its text so far.
 - **Choose the access mode.** The access mode controls only how the agent's permission requests are answered: **Workspace Write** shows each request for approval, and **Full access** allows every request without asking. The agent's own sandbox and permission settings decide what it may do without asking.
@@ -98,6 +100,7 @@ pnpm seeker --patch apps/cli/config/examples/ade-deepseek.overlay.yml
 ```
 
 - **Add the key.** Open **Settings**, then **Models**, and enter the key for **DeepSeek API**; the key is stored in the home's `.credentials.yaml`, never in an overlay. A `DEEPSEEK_API_KEY` variable in the environment that starts the Web UI works too. DeepSeek models are listed in the model picker only once a key is available.
+- **Use Agent teamwork.** Its switch is in DeepSeek Harness's own model menu, which the Seeker ADE picker covers. To reach it, set `disabled: true` on the row `ui-model-picker-seeker` in an overlay applied last, and restart the Web UI.
 - **Choose a preset with tools.** Start a DeepSeek Session with a preset that has tools, such as **Standard mode**; the **ADE** preset loads no tools, because external agents bring their own.
 - **Get the tool settings back.** The overlay also brings back the **Shell**, **Agent loop**, and **Subagent** settings pages, the Subagents and Shared tasks sections of the Session panel, and **Computer use**, which the DeepSeek agent's tools use.
 

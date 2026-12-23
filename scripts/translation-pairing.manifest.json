@@ -13,6 +13,7 @@
     "docs/user/guide/ade.md",
     "packages/experimental/llm-acp/README.md",
     "packages/experimental/ui-brand-seeker/README.md",
+    "packages/experimental/ui-model-picker-seeker/README.md",
     "scripts/seeker-npm/README.md"
   ]
 }
