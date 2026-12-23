@@ -35,6 +35,10 @@ npx seeker-ade
 
 The [`seeker-ade`](https://www.npmjs.com/package/seeker-ade) package starts the released DeepSeek Harness 0.3.0-rc.3 with this fork's ACP adapter, brand, and overlays, at `http://127.0.0.1:3080`, and opens it in the default browser. Arguments go to `dsh web`, so `npx seeker-ade --no-open --port 3091` runs the server on another port without opening a browser, and `npx seeker-ade --deepseek` adds the DeepSeek overlay described below. Data stays in `~/.seeker`, as when running from source. An installed Web app keeps DeepSeek Harness's name and icons.
 
+### Use it from another device
+
+To use Seeker ADE from your phone or another computer, start it with `--tailscale` for your tailnet or `--lan` for your local network, then sign the device in under **Settings** > **Remote connection**. This works with `npx seeker-ade` and `pnpm seeker`. The [guide](docs/user/guide/ade.md#use-it-from-another-device) covers setup and safety.
+
 ### Run from source
 
 Seeker ADE also runs from a repository checkout. Install `Node.js` and `pnpm` in the versions that [`package.json`](package.json) names, then run:

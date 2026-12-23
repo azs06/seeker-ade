@@ -12,6 +12,7 @@ The [ADE overlay](../../../apps/cli/config/examples/ade.overlay.yml) turns the `
 
 - [Prepare the agents](#prepare-the-agents)
 - [Start the Web UI](#start-the-web-ui)
+- [Use it from another device](#use-it-from-another-device)
 - [Work with agents](#work-with-agents)
 - [What the overlay turns off](#what-the-overlay-turns-off)
 - [Add the DeepSeek agent](#add-the-deepseek-agent)
@@ -54,6 +55,23 @@ dsh web --patch /absolute/path/to/ade.overlay.yml
 ```
 
 These commands use `$DSH_HOME`, or `~/.dsh` when it is unset; set `DSH_HOME` on each of them to keep Seeker ADE apart from DeepSeek Harness. The browser tab title is fixed when the client is built, so a build without `DSH_CLIENT_TITLE='Seeker ADE'` shows **DSH Local Build**.
+
+<a id="use-it-from-another-device"></a>
+## Use it from another device
+
+Seeker ADE normally answers only on the computer that runs it. Two options open it to your other devices; use either or both, with `npx seeker-ade` or `pnpm seeker`:
+
+```sh
+npx seeker-ade --tailscale
+npx seeker-ade --lan
+```
+
+- **`--tailscale`** serves `https://<computer>.<tailnet>.ts.net/` to your tailnet through [Tailscale Serve](https://tailscale.com/kb/1312/serve), which encrypts the connection. It needs Tailscale running on both devices, with MagicDNS on. If HTTPS is off for your tailnet, Tailscale prints a link that turns it on, and Seeker ADE continues afterwards. On Linux, Tailscale may first ask you to run `sudo tailscale set --operator=$USER`. If another service already uses port 443, choose a port, for example `--tailscale=8443`. Seeker ADE does not use Tailscale Funnel, which would publish it on the internet.
+- **`--lan`** serves `http://<address>:3080/` on your local network. The connection is not encrypted, so others on the network could read the sign-in and your work; use it only on a network you trust. With several networks, name the address of this computer, for example `--lan=192.168.1.5`. Allow the connection if the firewall asks.
+
+The start output shows the addresses. To sign in a device, open **Settings** > **Remote connection** on this computer and let the device scan the QR code, or open the address on the device, choose **Request to pair**, and approve the matching code in the same settings. With both options, the QR code uses the local network address, so pair Tailscale devices with the code. The same page signs devices out.
+
+A signed-in device has full access: it can run agents, commands, and terminals as you. Closing Seeker ADE closes both addresses. The options choose the address themselves, so they cannot be combined with `--host`, `--public-url`, or `--tls-cert`; for your own proxy or certificate, use [those options](public-deployments.md) instead.
 
 <a id="work-with-agents"></a>
 ## Work with agents

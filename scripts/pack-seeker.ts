@@ -20,6 +20,7 @@
  * Before raising the DeepSeek Harness version, compare each package in
  * `REPLACED` with its release: it runs beside released packages.
  */
+import { stripTypeScriptTypes } from 'node:module'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -167,6 +168,8 @@ for (const [id, directory] of Object.entries(REPLACED)) {
 writeFileSync(join(staging, 'ade.overlay.yml'), ade)
 cpSync(join(examples, 'ade-deepseek.overlay.yml'), join(staging, 'ade-deepseek.overlay.yml'))
 cpSync(join(repoRoot, 'scripts/seeker-npm/bin.mjs'), join(staging, 'bin.mjs'))
+// Node.js does not run TypeScript below node_modules.
+writeFileSync(join(staging, 'network.mjs'), stripTypeScriptTypes(readFileSync(join(repoRoot, 'scripts/seeker-npm/network.ts'), 'utf8')))
 cpSync(join(repoRoot, 'scripts/seeker-npm/README.md'), join(staging, 'README.md'))
 cpSync(join(repoRoot, 'LICENSE'), join(staging, 'LICENSE'))
 
@@ -180,7 +183,7 @@ writeFileSync(join(staging, 'package.json'), JSON.stringify({
   type: 'module',
   bin: { 'seeker-ade': 'bin.mjs' },
   engines: manifest(join(repoRoot, 'apps/cli')).engines,
-  files: ['bin.mjs', 'ade.overlay.yml', 'ade-deepseek.overlay.yml', 'README.md', 'LICENSE'],
+  files: ['bin.mjs', 'network.mjs', 'ade.overlay.yml', 'ade-deepseek.overlay.yml', 'README.md', 'LICENSE'],
   dependencies: sorted,
   bundleDependencies: bundled.sort(),
 }, undefined, 2) + '\n')
