@@ -1,14 +1,4 @@
 {
-  ".github/issue-management/policy.test.mjs": {
-    "f779ef0ca7d42717705a2c8c77877bea3c4b0664bf6597d2d250b58c0b2d2395": 1
-  },
-  ".github/review-ownership/check-approval.test.mjs": {
-    "2305804952a13cff9d19f106bb5945502fe354f41c090e9167bbbdd8f7767c88": 1
-  },
-  ".github/review-ownership/publish-approval.mjs": {
-    "050a7343115f2fc761d9dea965a1464258ed3ded5aeb560426f52da68f8d3ca2": 1,
-    "e11c3095581b5515e68283fca9fbfee46b7100787c59ee844011520262d7480a": 1
-  },
   "apps/cli/tests/github-webhook-real.e2e.ts": {
     "3a3a0deaef172f512ed1315840bdc0126c326c2a13aa87b869aa2e3da7801e66": 1
   },
@@ -3151,10 +3141,6 @@
   },
   "scripts/session-snapshot-corpus-policy.ts": {
     "3b77373d9888ea0c781352caaf658ffaf9d063678eef3d5c77d99f7df1931af1": 1
-  },
-  "scripts/snapshot-diff-page.ts": {
-    "19ffacc2c1d279712da4ec3cb82c71d2f66d8f6f4af483e8effa729ffa44e9d0": 1,
-    "76b1ae71385a799fec32596431c5f00a9c0f319bfbe89268502c02d0f6419384": 1
   },
   "scripts/source-parse-uses.ts": {
     "f65de804847225f560b8bbf9308f4d81738a796538c7ca9af9934fcacdf88fac": 1

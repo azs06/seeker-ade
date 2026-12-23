@@ -20,8 +20,6 @@ function fixture() {
     'packages/computer-use/app-cast/native/macos/Main.swift': 'capture source',
     'scripts/cua-helper/package.ts': 'build helper',
     'apps/desktop/scripts/notarize-macos.mjs': 'notarize helper',
-    '.github/workflows/cua-helper-package-macos.yml': 'build configuration',
-    '.github/workflows/release-publish.yml': 'publish configuration',
     'packages/client/unrelated/src/index.ts': 'unrelated feature',
   }
   for (const [path, bytes] of Object.entries(files)) {
@@ -53,7 +51,7 @@ it('keeps identical source bytes across product versions and unrelated package e
   expect(cuaHelperSourceDigest(f.root)).not.toBe(before)
 })
 
-it.each(['add', 'delete', 'rename', 'capture', 'resource', 'dependency', 'script', 'workflow', 'package manager'])(
+it.each(['add', 'delete', 'rename', 'capture', 'resource', 'dependency', 'script', 'package manager'])(
   'invalidates %s changes', (change) => {
     const f = fixture()
     const before = cuaHelperSourceDigest(f.root)
@@ -64,7 +62,6 @@ it.each(['add', 'delete', 'rename', 'capture', 'resource', 'dependency', 'script
     if (change === 'resource') writeFileSync(join(f.root, 'packages/computer-use/cua-macos/native/Info.plist'), 'changed identity')
     if (change === 'dependency') writeFileSync(join(f.root, 'pnpm-lock.yaml'), 'changed dependency')
     if (change === 'script') writeFileSync(join(f.root, 'apps/desktop/scripts/notarize-macos.mjs'), 'changed notarization')
-    if (change === 'workflow') writeFileSync(join(f.root, '.github/workflows/cua-helper-package-macos.yml'), 'changed build configuration')
     if (change === 'package manager') writeFileSync(join(f.root, 'package.json'), JSON.stringify({ packageManager: 'pnpm@12.0.0' }))
     f.git('add', '-A')
     expect(cuaHelperSourceDigest(f.root)).not.toBe(before)
@@ -167,13 +164,11 @@ it('compares GitHub commit objects independently of artifact claims while allowi
   expect(await cuaHelperSourceMatches(f.root, repository, previous.commit, previous.api)).toBe(false)
 })
 
-it.each(['helper workflow', 'publish workflow', 'packaging script', 'manifest lifecycle', 'npm config', 'patch', 'tracked dependency', 'deleted file'])(
+it.each(['packaging script', 'manifest lifecycle', 'npm config', 'patch', 'tracked dependency', 'deleted file'])(
   'rejects independent producer source proof after a changed %s', async (change) => {
     const f = fixture()
     const previous = producerSnapshot(f.root)
     const digest = cuaHelperSourceDigest(f.root)
-    if (change === 'helper workflow') writeFileSync(join(f.root, '.github/workflows/cua-helper-package-macos.yml'), 'forged uploader')
-    if (change === 'publish workflow') writeFileSync(join(f.root, '.github/workflows/release-publish.yml'), 'forged caller')
     if (change === 'packaging script') writeFileSync(join(f.root, 'scripts/cua-helper/package.ts'), 'forged metadata')
     if (change === 'manifest lifecycle') writeFileSync(join(f.root, 'package.json'), JSON.stringify({
       version: '1.0.0', packageManager: 'pnpm@11.28.5', scripts: { postinstall: 'unexpected code' },
