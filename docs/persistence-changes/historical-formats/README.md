@@ -57,7 +57,7 @@ pnpm run verify-persistence-formats --archive 3
 
 Replace `3` with the outgoing writer version for other transitions. `--archive N` creates `vN.schema.json` from the current inventory and retains exactly the types reachable from its roots; the extractor records file paths without line numbers. It refuses an existing destination, a version other than the current writer, invalid or incomplete schemas, and combination with `--write`. Add the snapshot’s record and source evidence using the [template](../../../.agents/skills/dsh-doc-writing/templates/persistence-format.md). Retain all earlier records. The successor uses the current catalog; copying a new current catalog cannot satisfy the archived predecessor requirement. Follow the [format-version cookbook](../../cookbook/adding-a-session-format-version.md) for runtime changes.
 
-The schema definitions and index inside comment markers are generated. After advancing the writer and completing the machine data and authored evidence, refresh their tables and pairing records, then verify:
+The schema definitions and index inside comment markers are generated. After advancing the writer and completing the machine data and authored evidence, refresh their tables, then verify:
 
 ```sh
 pnpm run verify-persistence-formats --write
@@ -65,7 +65,7 @@ pnpm run verify-persistence-formats
 pnpm run doc-sync
 ```
 
-`--write` validates the machine data before updating generated Markdown and pairing records. It preserves authored explanations, machine declarations, and schemas. Default verification also rejects stale pairing records; the standard documentation checks validate translations and local links. Current catalog freshness remains owned by `verify-persistence-catalog`.
+`--write` validates the machine data before updating generated Markdown. It preserves authored explanations, machine declarations, and schemas. The standard documentation checks validate local links. Current catalog freshness remains owned by `verify-persistence-catalog`.
 
 <a id="dev-note"></a>
 ## Dev Note
