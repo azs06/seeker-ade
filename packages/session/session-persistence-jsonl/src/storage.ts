@@ -276,7 +276,8 @@ export class JsonlSessionHandle implements SessionHandle {
    *   (the events stay buffered; the next {@link drainLive} retries loudly).
    */
   enqueueLive(event: SessionEvent, reportBackgroundFailure: (error: unknown) => void): void {
-    this.buffered.push(structuredClone(event))
+    // Session.append() commits deeply frozen snapshots; skip a redundant clone when already frozen.
+    this.buffered.push(Object.isFrozen(event) ? event : structuredClone(event))
     if (this.batchTimer !== undefined || this.drainPaused) return
     this.batchTimer = setTimeout(() => {
       this.batchTimer = undefined

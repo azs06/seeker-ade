@@ -511,6 +511,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
           const before = await persistence.list(listOptions)
           assertNotAborted(signal)
           persisted = materializePersistenceSnapshots(before)
+          let loadedAny = false
           for (const entry of persisted.values()) {
             if (canReuseIndexed && indexed.get(entry.header.id)?.revision === entry.revision) continue
             // Skip work already shadowed by a live owner. The cold read is
@@ -523,13 +524,16 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
             const loaded = await readColdSessionLog(persistence, entry.header.id, signal)
             assertNotAborted(signal)
             assertSessionHeadersCompatible(entry.header, loaded.header)
-            entry.loaded = observeSession(loaded.header, loaded.inheritedEventCount, loaded.events)
+            entry.loaded = observeSession(loaded.header, loaded.inheritedEventCount, loaded.events, false)
+            loadedAny = true
           }
-          assertNotAborted(signal)
-          const afterSnapshots = await persistence.list(listOptions)
-          assertNotAborted(signal)
-          const after = materializePersistenceSnapshots(afterSnapshots)
-          if (!samePersistenceSnapshots(persisted, after)) continue
+          if (loadedAny) {
+            assertNotAborted(signal)
+            const afterSnapshots = await persistence.list(listOptions)
+            assertNotAborted(signal)
+            const after = materializePersistenceSnapshots(afterSnapshots)
+            if (!samePersistenceSnapshots(persisted, after)) continue
+          }
           if (this._persistenceBinding !== persistenceBinding) continue
         } catch (error: unknown) {
           if (isAbort(error) || signal?.aborted) {
@@ -869,25 +873,34 @@ function selectedDocumentsParams(query: string, persistenceVisible: boolean): Ar
   ]
 }
 
+const liveObservationCache = new WeakMap<Session, { readonly seq: number; readonly observed: ObservedSession }>()
+
 function observeLive(session: Session): ObservedSession {
+  const cached = liveObservationCache.get(session)
+  if (cached !== undefined && cached.seq === session.seq) return cached.observed
   // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
-  return observeSession(session.header, session.inheritedEventCount, session.snapshotEvents())
+  const events = session.snapshotEvents()
+  const observed = observeSession(session.header, session.inheritedEventCount, events, true)
+  liveObservationCache.set(session, { seq: events.length, observed })
+  return observed
 }
 
 function observeSession(
   header: SessionHeader,
   inheritedEventCount: SessionLogOffset,
   events: readonly SessionEvent[],
+  includeFingerprint: boolean,
 ): ObservedSession {
   const detachedHeader = structuredClone(header)
-  const detachedEvents = events.map(event => structuredClone(event))
   return {
     header: detachedHeader,
     inheritedEventCount,
-    documents: buildSessionEventSearchDocuments(detachedHeader.id, detachedEvents),
-    fingerprint: createHash('sha256')
-      .update(JSON.stringify({ header: detachedHeader, inheritedEventCount, events: detachedEvents }))
-      .digest('base64url'),
+    documents: buildSessionEventSearchDocuments(detachedHeader.id, events),
+    fingerprint: includeFingerprint
+      ? createHash('sha256')
+        .update(JSON.stringify({ header: detachedHeader, inheritedEventCount, events }))
+        .digest('base64url')
+      : '',
   }
 }
 
