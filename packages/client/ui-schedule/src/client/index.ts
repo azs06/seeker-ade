@@ -50,13 +50,14 @@ import { SCHEDULE_TASK_ID, SCHEDULE_TASK_KIND, scheduleTaskDefinition } from './
 import { ScheduleCatalogAction } from './ScheduleCatalogAction.tsx'
 import { ScheduleTurnCard, type ScheduleTurnCardInjected } from './ScheduleTurnCard.tsx'
 import { scheduleTurnDefinition } from './schedule-turn.ts'
-import { ScheduleTaskTab, type ScheduleTaskBindingInjected, type ScheduleTaskCatalogInjected, type ScheduleTaskTabInjected } from './ScheduleTaskTab.tsx'
+import type { ScheduleTaskBindingInjected, ScheduleTaskCatalogInjected, ScheduleTaskTabInjected } from './ScheduleTaskTab.tsx'
 import { ScheduleTaskTabTitle } from './ScheduleTaskTabTitle.tsx'
 import { SessionScheduleHover } from './SessionScheduleHover.tsx'
 import { SessionScheduleMark } from './SessionScheduleMark.tsx'
 import { TaskTabBindings } from './task-tab-bindings.ts'
 import { createEditorStore } from './editor-store.ts'
-import { TaskManagerPage, type TaskManagerInjected } from './TaskManagerPage.tsx'
+import type { TaskManagerInjected } from './TaskManagerPage.tsx'
+import { LazyScheduleTaskTab, LazyTaskManagerPage } from './LazyViews.tsx'
 import type { TaskDetailInjected } from './TaskDetail.tsx'
 import { TaskManagerIcon } from './TaskManagerIcon.tsx'
 import { sessionLinkState } from './session-link.ts'
@@ -208,7 +209,7 @@ export function apply(ctx: ClientContext): void {
       locale: MANAGER_NS,
       store: createEditorStore(),
       inject: (): ScheduleTaskTabInjected => ({ ...detail, taskBindings }),
-    }, ScheduleTaskTab))
+    }, LazyScheduleTaskTab))
     yield ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
       name: 'sidebar.right.pane.tab.title',
       key: SCHEDULE_TASK_ID,
@@ -242,7 +243,7 @@ export function apply(ctx: ClientContext): void {
           return { created: result.value }
         },
       }),
-    }, TaskManagerPage))
+    }, LazyTaskManagerPage))
     yield ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
       name: 'sidebar.panellist',
       id: PANEL_ID,

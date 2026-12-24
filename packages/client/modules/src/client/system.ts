@@ -424,16 +424,18 @@ export class ClientModuleSystem implements ClientModuleLoader {
     if (visited.has(row.id)) return
     visited.add(row.id)
     const next = [...open, row.id]
+    const pending: Promise<void>[] = []
     for (const request of row.external) {
       const id = this.resolveModuleId(request)
       if (this.loadCache.has(id) || this.factories.has(id) && !this.graphRows.has(id)) continue
       const dependency = this.graphRows.get(id)
-      if (dependency !== undefined) await this.arriveDependency(row.id, dependency, next, visited)
+      if (dependency !== undefined) pending.push(this.arriveDependency(row.id, dependency, next, visited))
     }
     for (const packageName of row.inject) {
       const dependency = this.graphRows.get(packageName)
-      if (dependency !== undefined) await this.arriveDependency(row.id, dependency, [], visited)
+      if (dependency !== undefined) pending.push(this.arriveDependency(row.id, dependency, [], visited))
     }
+    if (pending.length > 0) await Promise.all(pending)
     await this.arrive(this.arrivalRow(row.id))
   }
 

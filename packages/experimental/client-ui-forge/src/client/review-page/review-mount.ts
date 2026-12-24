@@ -24,11 +24,12 @@ import { NS } from '../locales.ts'
 import { ReviewQueue } from '../review-queue.ts'
 import { createReviewStore } from './review-store.ts'
 import { ReviewNavCount, ReviewNavIcon, type ReviewNavCountInjected } from './ReviewNav.tsx'
-import { ReviewConversation, type ReviewChatFace } from './ReviewChat.tsx'
-import { ReviewPage, type ReviewChangesFace, type ReviewPageInjected } from './ReviewPage.tsx'
-import { ReviewDetailPane, type ForgeReviewDetailInjected } from './ReviewDetailPane.tsx'
+import type { ReviewChatFace } from './ReviewChat.tsx'
+import type { ReviewChangesFace, ReviewPageInjected } from './ReviewPage.tsx'
+import type { ForgeReviewDetailInjected } from './ReviewDetailPane.tsx'
 import { reviewDefinition, REVIEW_ID } from '../review-address.ts'
-import { ReviewTabBody, ReviewTabTitle } from '../ReviewTab.tsx'
+import { ReviewTabTitle } from '../ReviewTab.tsx'
+import { LazyReviewConversation, LazyReviewDetailPane, LazyReviewPage, LazyReviewTabBody } from '../LazyViews.tsx'
 import { createStreamSource, pageVisibility, type NoticeSource } from '../source.ts'
 import type { ChangeRequestEntry } from '../status.ts'
 import { ViewedFiles } from '../viewed-files.ts'
@@ -241,7 +242,7 @@ export function registerReviewPage(ctx: Context, deps: ReviewPageDeps): void {
       name: 'forge.review.detail', scope: 'root', locale: NS, store: createReviewStore,
       inject: () => detailInjected,
       children: { 'forge.review.conversation': { kind: 'single', scope: 'session' } },
-    }, ReviewDetailPane)
+    }, LazyReviewDetailPane)
     yield ctx.sidebarRightTabs.register(reviewDefinition(t))
     yield ctx.slots.inject('main', () => ctx.slots.register({
       name: 'main',
@@ -258,16 +259,16 @@ export function registerReviewPage(ctx: Context, deps: ReviewPageDeps): void {
         actionsFor,
         copyText,
       }),
-    }, ReviewPage))
+    }, LazyReviewPage))
     yield ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
       name: 'sidebar.right.pane.tab', key: REVIEW_ID,
-    }, ReviewTabBody))
+    }, LazyReviewTabBody))
     yield ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
       name: 'sidebar.right.pane.tab.title', key: REVIEW_ID, locale: NS,
     }, ReviewTabTitle))
     yield ctx.slots.inject('forge.review.conversation', () => ctx.slots.register({
       name: 'forge.review.conversation', locale: NS,
-    }, ReviewConversation))
+    }, LazyReviewConversation))
     yield ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
       name: 'sidebar.panellist', id: REVIEW_PANEL, order: 20, locale: NS, label: () => t('reviewPage.panel'),
     }, ReviewNavIcon))

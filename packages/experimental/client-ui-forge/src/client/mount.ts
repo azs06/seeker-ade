@@ -37,14 +37,15 @@ import {
 } from './ChangeRequestsSection.tsx'
 import { createChangeRequestsSectionStore } from './change-requests-store.ts'
 import { createChangesStore } from './changes-store.ts'
-import { ChangesTab, type ChangesTabInjected } from './ChangesTab.tsx'
+import type { ChangesTabInjected } from './ChangesTab.tsx'
 import { ChangesTabTitle } from './ChangesTabTitle.tsx'
 import {
   CheckoutRow, ConnectionRow, LocalChangesRow, type CheckoutRowInjected, type ConnectionRowInjected, type LocalChangesRowInjected,
 } from './EnvironmentRows.tsx'
-import { HostSettings, type HostForge, type HostSettingsInjected } from './HostSettings.tsx'
+import type { HostForge, HostSettingsInjected } from './HostSettings.tsx'
 import { HostSettingsForm, type HostSettings as HostSettingsFields } from './host-settings-form.ts'
 import { HostSignInStates } from './host-sign-in.ts'
+import { LazyChangesTab, LazyHostSettings, LazyWorktreeSettings } from './LazyViews.tsx'
 import { de, en, es, fr, ja, NS, pt, ru, zh, type ForgePanelKey } from './locales.ts'
 import type { SessionListInjected } from './session-list.ts'
 import { SessionHoverForge } from './SessionHoverForge.tsx'
@@ -56,7 +57,6 @@ import { numberOf, type ChangeRequestEntry } from './status.ts'
 import type { WorktreeRequestResult } from './WorktreeNameDialog.tsx'
 import { createWorktreePrefixChoice } from './worktree-prefix-store.ts'
 import { WorktreeProgress, type WorktreeProgressInjected } from './WorktreeProgress.tsx'
-import { WorktreeSettings } from './WorktreeSettings.tsx'
 import { WorktreeSettingsForm, type WorktreeSettings as WorktreeSettingsFields } from './worktree-settings-form.ts'
 import { WorktreeToggle, type WorktreeToggleInjected } from './WorktreeToggle.tsx'
 
@@ -542,7 +542,7 @@ function registerUi(ctx: Context): void {
       'forge.diff.line.annotation': { kind: 'keyed', scope: 'session' },
       'forge.diff.comment.actions': { kind: 'list', scope: 'session' },
     },
-  }, ChangesTab))
+  }, LazyChangesTab))
   ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
     name: 'sidebar.right.pane.tab.title', key: CHANGES_ID, locale: NS,
   }, ChangesTabTitle))
@@ -578,7 +578,7 @@ function registerUi(ctx: Context): void {
   ctx.effect(() => () => { worktreeSettings.dispose() }, 'forge-panel: worktree settings form')
   ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
     name: 'plugins.row.config', key: WORKTREE_ROW_KEY, locale: NS, inject: () => worktreeSettings.inject(),
-  }, WorktreeSettings))
+  }, LazyWorktreeSettings))
   const hostRows = HOST_ROWS.map(row => ({ ...row, scope: ctx.configForms.get<HostSettingsFields>(row.row) }))
   // The hosts every provider serves, streamed while a row page reads them.
   const providerHosts = createStreamSource<ForgeProviderHostsFrame, ReadonlyMap<string, readonly string[]>>({
@@ -605,7 +605,7 @@ function registerUi(ctx: Context): void {
     }
     ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
       name: 'plugins.row.config', key: `${FORGE_BUNDLE}#${row}`, locale: NS, inject: () => face,
-    }, HostSettings))
+    }, LazyHostSettings))
   }
 }
 
