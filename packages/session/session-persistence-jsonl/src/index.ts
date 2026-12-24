@@ -579,8 +579,9 @@ export class JsonlSessionPersistence extends SessionPersistence {
     try {
       const resolved = await this.findLog(id, options?.signal)
       if (resolved === undefined) throw new SessionPersistenceNotFoundError(id)
-      lease = await this.acquireLease(id, undefined, dirname(resolved.currentPath))
-      const prepared = await this.requireStoredLog(id, options?.signal)
+      const sessionDir = dirname(resolved.currentPath)
+      lease = await this.acquireLease(id, undefined, sessionDir)
+      const prepared = await this.requireStoredLog(id, options?.signal, sessionDir)
       options?.signal?.throwIfAborted()
       let stored: CurrentStoredLog
       if (prepared.status === 'prepared') {
@@ -708,10 +709,12 @@ export class JsonlSessionPersistence extends SessionPersistence {
   // --- handle-facing storage internals (package-private via the handle class below) ---
 
   /** Resolve and read one stored log, refusing loudly when the artifact is absent. */
-  private async requireStoredLog(id: SessionId, signal?: AbortSignal): Promise<StoredLog> {
+  private async requireStoredLog(id: SessionId, signal?: AbortSignal, knownDir?: string): Promise<StoredLog> {
     await this.tracker.closeCompletion(id)
     signal?.throwIfAborted()
-    const selected = await this.findLog(id, signal)
+    const selected = knownDir === undefined
+      ? await this.findLog(id, signal)
+      : await this.resolveGenerationInDirectory(knownDir, signal)
     if (selected === undefined) throw new SessionPersistenceNotFoundError(id)
     if (selected.sourceVersion < SESSION_FORMAT_VERSION) {
       const sourceRevision = fileRevision(await stat(selected.sourcePath, { bigint: true }))
@@ -1737,15 +1740,23 @@ export class JsonlSessionPersistence extends SessionPersistence {
 
   /** Find the unique authoritative generation for an id across project directories. */
   private async findLog(id: SessionId, signal?: AbortSignal): Promise<ResolvedJsonlGeneration | undefined> {
+    const projects = await this.listProjectDirs(signal)
+    if (projects.length === 0) return undefined
+    const segment = encodeSegment(id)
     const matches: ResolvedJsonlGeneration[] = []
-    for (const project of await this.listProjectDirs(signal)) {
-      signal?.throwIfAborted()
-      await this.rejectLegacyFlatArtifact(project, id, signal)
-      signal?.throwIfAborted()
-      const dir = join(project, encodeSegment(id))
-      const selected = await this.resolveGenerationInDirectory(dir, signal)
-      if (selected !== undefined) matches.push(selected)
-    }
+    const concurrency = Math.min(8, projects.length)
+    let cursor = 0
+    await Promise.all(Array.from({ length: concurrency }, async () => {
+      while (cursor < projects.length) {
+        const project = projects[cursor++]
+        if (project === undefined) continue
+        signal?.throwIfAborted()
+        await this.rejectLegacyFlatArtifact(project, id, signal)
+        signal?.throwIfAborted()
+        const selected = await this.resolveGenerationInDirectory(join(project, segment), signal)
+        if (selected !== undefined) matches.push(selected)
+      }
+    }))
     if (matches.length > 1) {
       throw new Error(`duplicate JSONL session id "${id}" appears in multiple project directories`)
     }

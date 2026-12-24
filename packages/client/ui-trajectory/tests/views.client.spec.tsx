@@ -542,10 +542,10 @@ describe('tab switching in ConversationRoot', () => {
     expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Chat', 'Trajectory'])
 
     fireEvent.click(screen.getByRole('tab', { name: 'Trajectory' }))
+    expect(await screen.findByRole('toolbar', { name: '轨迹工具栏' })).toBeTruthy()
     expect(screen.queryByText(/turns ·/)).toBeNull()
     expect(view.container.querySelectorAll('tr[data-turn-start="true"]')).toHaveLength(2)
     expect(screen.queryByRole('columnheader')).toBeNull()
-    expect(screen.getByRole('toolbar', { name: '轨迹工具栏' })).toBeTruthy()
     expect(screen.getByRole('region', { name: '轨迹时间线' })).toBeTruthy()
     expect(view.container.querySelector('[data-conversation-composer-overlay]')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '收起所有轮次' }))

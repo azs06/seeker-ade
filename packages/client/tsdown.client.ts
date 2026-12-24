@@ -848,11 +848,19 @@ const CHUNK_SOURCEMAP_COMMENT = /\n\/\/# sourceMappingURL=\S+\s*$/u
  * any code of the package runs, and the chunk has no file left to download.
  * @param entryFileName - The package entry's emitted file name.
  * @param provided - Provided module ids with their chunks, which the build must emit as entries of those names.
+ * @param onRenderStart - Callback run at the start of each output render to reset per-build chunk naming state.
  * @returns The rendering plugin.
  */
-function asyncChunkRequirePlugin(entryFileName: string, provided: readonly ProvidedModule[] | undefined): TsdownPlugin {
+function asyncChunkRequirePlugin(
+  entryFileName: string,
+  provided: readonly ProvidedModule[] | undefined,
+  onRenderStart: () => void,
+): TsdownPlugin {
   return {
     name: 'dsh-client-async-chunk-require',
+    renderStart() {
+      onRenderStart()
+    },
     renderChunk(code, chunk, outputOptions, meta) {
       if (outputOptions.format !== 'cjs') return null
       // The loader keys the entry by its package id, so a chunk has no relative specifier that reaches it.
@@ -900,6 +908,13 @@ function asyncChunkRequirePlugin(entryFileName: string, provided: readonly Provi
             if (chunks[chunk]?.isEntry !== true) {
               throw new Error(`client bundle compiler: ${entryFileName} provides ${JSON.stringify(provide)} through ${chunk}, which the build did not emit as that file's chunk`)
             }
+          }
+        }
+        for (const fileName of Object.keys(chunks)) {
+          if (fileName !== entryFileName && !CLIENT_CHUNK_FILE.test(fileName)) {
+            throw new Error(
+              `client bundle compiler: emitted chunk ${JSON.stringify(fileName)} does not match ${CLIENT_CHUNK_FILE}`,
+            )
           }
         }
         const colocated = carriedChunks(chunks, entryFileName)
@@ -1294,6 +1309,14 @@ function clientConfig(
   const entryFileName = dualClient ? 'client.browser.js' : 'client.js'
   const chunkFile = (name: string): string => dualClient ? `client.browser.${name}.js` : `client.${name}.js`
   const provided = providedModules(manifest, packageDir, provides, chunkFile, fromSource)
+  const usedChunkFiles = new Set<string>()
+  const resetChunkFiles = (): void => {
+    usedChunkFiles.clear()
+    usedChunkFiles.add(entryFileName)
+    if (provided !== undefined) {
+      for (const { chunk } of provided) usedChunkFiles.add(chunk)
+    }
+  }
   /** The entry registration's `provides` field: each id answers with the exports of its chunk. */
   let providesField = ''
   if (provided !== undefined) {
@@ -1416,7 +1439,7 @@ function clientConfig(
           + '(type-only imports are erased and never reach this gate)',
         )
       },
-    }, providedExternal.plugin, tscSourceMapPlugin(), asyncChunkRequirePlugin(entryFileName, provided), isolation.plugin, {
+    }, providedExternal.plugin, tscSourceMapPlugin(), asyncChunkRequirePlugin(entryFileName, provided, resetChunkFiles), isolation.plugin, {
       name: 'dsh-client-style-factory',
       renderChunk(code, chunk) {
         const marker = code.indexOf(styleMarker)
@@ -1498,8 +1521,19 @@ function clientConfig(
         },
       },
       // The imported source basename becomes the published chunk name; package
-      // files lists and artifact tests pin every intentional chunk.
-      chunkFileNames: chunkFile('[name]'),
+      // files lists and artifact tests pin every intentional chunk. Duplicate
+      // basenames receive a `-N` suffix inside `client.<name>.js` so Rolldown
+      // does not place a disambiguator before the first dot (`client2.<name>.js`).
+      chunkFileNames: (chunk) => {
+        let candidate = chunkFile(chunk.name)
+        let suffix = 2
+        while (usedChunkFiles.has(candidate)) {
+          candidate = chunkFile(`${chunk.name}-${suffix}`)
+          suffix += 1
+        }
+        usedChunkFiles.add(candidate)
+        return candidate
+      },
       sourcemapExcludeSources: false,
       // The map is served from /plugins/<scoped-package>/client.js.map. The
       // browser resolves its local sources back into URLs that mirror the

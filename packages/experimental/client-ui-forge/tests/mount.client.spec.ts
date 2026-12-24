@@ -28,13 +28,16 @@ import { CHANGES_ID, CHANGES_KIND, changesAddress } from '../src/client/changes-
 import {
   ChangeRequestsActions, ChangeRequestsSection, type ChangeRequestsActionsInjected, type ChangeRequestsSectionInjected,
 } from '../src/client/ChangeRequestsSection.tsx'
-import { ChangesTab, type ChangesTabInjected } from '../src/client/ChangesTab.tsx'
+import type { ChangesTabInjected } from '../src/client/ChangesTab.tsx'
 import { ChangesTabTitle } from '../src/client/ChangesTabTitle.tsx'
 import {
   CheckoutRow, ConnectionRow, LocalChangesRow, type CheckoutRowInjected, type ConnectionRowInjected, type LocalChangesRowInjected,
 } from '../src/client/EnvironmentRows.tsx'
-import { HostSettings, type HostSettingsInjected } from '../src/client/HostSettings.tsx'
+import type { HostSettingsInjected } from '../src/client/HostSettings.tsx'
 import type { HostSettings as HostSettingsFields } from '../src/client/host-settings-form.ts'
+import {
+  LazyChangesTab, LazyHostSettings, LazyReviewConversation, LazyReviewPage, LazyWorktreeSettings,
+} from '../src/client/LazyViews.tsx'
 import { en, NS, zh } from '../src/client/locales.ts'
 import { FORGE_BUNDLE, HOST_ROWS, inject, mountForgePanel, WORKTREE_NS, WORKTREE_ROW_KEY } from '../src/client/mount.ts'
 import type { SessionListInjected } from '../src/client/session-list.ts'
@@ -45,13 +48,11 @@ import type { ReviewSelection } from '../src/client/review.ts'
 import { REVIEW_ID, REVIEW_KIND } from '../src/client/review-address.ts'
 import { ReviewTabBody, ReviewTabTitle } from '../src/client/ReviewTab.tsx'
 import { REVIEW_PANEL } from '../src/client/review-page/review-mount.ts'
-import { ReviewConversation } from '../src/client/review-page/ReviewChat.tsx'
 import { ReviewNavCount, ReviewNavIcon, type ReviewNavCountInjected } from '../src/client/review-page/ReviewNav.tsx'
-import { ReviewPage, type ReviewPageInjected } from '../src/client/review-page/ReviewPage.tsx'
+import type { ReviewPageInjected } from '../src/client/review-page/ReviewPage.tsx'
 import type { ForgeReviewDetailInjected } from '../src/client/review-page/ReviewDetailPane.tsx'
 import { reviewThread } from './thread-fixtures.client.ts'
 import { WorktreeProgress, type WorktreeProgressInjected } from '../src/client/WorktreeProgress.tsx'
-import { WorktreeSettings } from '../src/client/WorktreeSettings.tsx'
 import type { WorktreeSettingsInjected, WorktreeSettings as WorktreeSettingsFields } from '../src/client/worktree-settings-form.ts'
 import { WorktreeToggle, type WorktreeToggleInjected } from '../src/client/WorktreeToggle.tsx'
 import type { WorktreeCleanup } from '@deepseek-ai/dsh-experimental-worktree/types'
@@ -423,7 +424,7 @@ async function fixture() {
   const checkoutInject = entry('conversation.session.panel.environment.row', CheckoutRow)?.inject
   const localInject = entry('conversation.session.panel.environment.row', LocalChangesRow)?.inject
   const connectionInject = entry('conversation.session.panel.environment.row', ConnectionRow)?.inject
-  const changesInject = entry('sidebar.right.pane.tab', ChangesTab)?.inject
+  const changesInject = entry('sidebar.right.pane.tab', LazyChangesTab)?.inject
   const worktreeInject = entry('conversation.hero.options', WorktreeToggle)?.inject
   const progressInject = entry('conversation.input.dock', WorktreeProgress)?.inject
   const toastInject = entry('shell.overlay', ActionToast)?.inject
@@ -536,8 +537,8 @@ describe('mountForgePanel registration', () => {
     expect(f.entry('conversation.session.panel.environment.row', LocalChangesRow)).toMatchObject({ options: { id: 'forge.local', order: 30 }, locale: NS })
     expect(f.entry('conversation.session.panel.environment.row', ConnectionRow))
       .toMatchObject({ options: { id: 'forge.connection', order: 40 }, locale: NS })
-    expect(f.entry('sidebar.right.pane.tab', ChangesTab)).toMatchObject({ options: { key: CHANGES_ID }, locale: NS })
-    expect(f.entry('sidebar.right.pane.tab', ChangesTab)?.store).toBeDefined()
+    expect(f.entry('sidebar.right.pane.tab', LazyChangesTab)).toMatchObject({ options: { key: CHANGES_ID }, locale: NS })
+    expect(f.entry('sidebar.right.pane.tab', LazyChangesTab)?.store).toBeDefined()
     expect(f.entry('sidebar.right.pane.tab.title', ChangesTabTitle)).toMatchObject({ options: { key: CHANGES_ID }, locale: NS })
     expect(f.entry('sidebar.right.pane.tab', ReviewTabBody)).toMatchObject({ options: { key: REVIEW_ID } })
     expect(f.entry('sidebar.right.pane.tab.title', ReviewTabTitle)).toMatchObject({ options: { key: REVIEW_ID }, locale: NS })
@@ -577,7 +578,7 @@ describe('mountForgePanel registration', () => {
       ['conversation.session.panel.environment.row', CheckoutRow],
       ['conversation.session.panel.environment.row', LocalChangesRow],
       ['conversation.session.panel.environment.row', ConnectionRow],
-      ['sidebar.right.pane.tab', ChangesTab],
+      ['sidebar.right.pane.tab', LazyChangesTab],
       ['sidebar.right.pane.tab.title', ChangesTabTitle],
       ['conversation.hero.options', WorktreeToggle],
       ['conversation.input.dock', WorktreeProgress],
@@ -1435,7 +1436,7 @@ describe('worktree row settings', () => {
   it('registers the row page over the worktree namespace and stages the retain switch as a boolean write', async () => {
     const f = await fixture()
     try {
-      const registration = f.ctx.slots.entries('plugins.row.config').find(candidate => candidate.component === WorktreeSettings)
+      const registration = f.ctx.slots.entries('plugins.row.config').find(candidate => candidate.component === LazyWorktreeSettings)
       expect(registration?.options).toMatchObject({ key: WORKTREE_ROW_KEY })
       const face = registration!.inject!() as Partial<WorktreeSettingsInjected>
       if (face.hooks === undefined || face.edit === undefined || face.save === undefined) throw new Error('expected the worktree settings face')
@@ -1454,7 +1455,7 @@ describe('worktree row settings', () => {
 describe('provider row host settings', () => {
   /** The host page faces of the GitHub and GitLab rows. */
   function hostPages(f: Awaited<ReturnType<typeof fixture>>): Record<'github' | 'gitlab', HostSettingsInjected> {
-    const rows = f.ctx.slots.entries('plugins.row.config').filter(candidate => candidate.component === HostSettings)
+    const rows = f.ctx.slots.entries('plugins.row.config').filter(candidate => candidate.component === LazyHostSettings)
     expect(rows.map(row => row.options)).toMatchObject([{ key: `${FORGE_BUNDLE}#forge-github` }, { key: `${FORGE_BUNDLE}#forge-gitlab` }])
     const [github, gitlab] = rows.map(row => row.inject?.())
     assert(github !== undefined && isHostFace(github) && gitlab !== undefined && isHostFace(gitlab))
@@ -1556,7 +1557,7 @@ describe('provider row host settings', () => {
     const b = await base()
     const fiber = b.ctx.plugin({ inject: [...inject], apply: (plugin: Context) => mountForgePanel(plugin, REMOTE) })
     await fiber
-    const rows = () => b.ctx.slots.entries('plugins.row.config').filter(candidate => candidate.component === HostSettings)
+    const rows = () => b.ctx.slots.entries('plugins.row.config').filter(candidate => candidate.component === LazyHostSettings)
     expect(rows()).toHaveLength(2)
     const github = rows()[0]?.inject?.()
     assert(github !== undefined && isHostFace(github))
@@ -1728,7 +1729,7 @@ describe('mountForgePanel review page', () => {
 
   /** The review page's business face. */
   function reviewPage(f: Awaited<ReturnType<typeof fixture>>): ReviewPageInjected {
-    const value = f.entry('main', ReviewPage)?.inject?.()
+    const value = f.entry('main', LazyReviewPage)?.inject?.()
     assert(value !== undefined && isReviewPageFace(value))
     return value
   }
@@ -1736,13 +1737,13 @@ describe('mountForgePanel review page', () => {
   it('registers the page, its navigation row and count, and the detail surfaces while the Peer may read the review lists', async () => {
     const f = await fixture()
     expect(f.remoteAccess.whenAccess).toHaveBeenCalledWith('forgePanel/reviewLists', expect.any(Function))
-    expect(f.entry('main', ReviewPage)).toMatchObject({ options: { key: REVIEW_PANEL }, locale: NS })
-    expect(f.entry('main', ReviewPage)?.store).toBeDefined()
+    expect(f.entry('main', LazyReviewPage)).toMatchObject({ options: { key: REVIEW_PANEL }, locale: NS })
+    expect(f.entry('main', LazyReviewPage)?.store).toBeDefined()
     const row = f.entry('sidebar.panellist', ReviewNavIcon)
     expect(row).toMatchObject({ options: { id: REVIEW_PANEL, order: 20 }, locale: NS })
     expect([en['reviewPage.panel'], zh['reviewPage.panel']]).toContain(resolveSlotLabel(row?.options.label))
     expect(f.entry('sidebar.panellist.trailing', ReviewNavCount)).toMatchObject({ options: { id: REVIEW_PANEL }, locale: NS })
-    expect(f.entry('forge.review.conversation', ReviewConversation)).toMatchObject({ locale: NS })
+    expect(f.entry('forge.review.conversation', LazyReviewConversation)).toMatchObject({ locale: NS })
     await f.dispose()
   })
 
@@ -1752,10 +1753,10 @@ describe('mountForgePanel review page', () => {
     await fiber
     const registered = (): boolean[] => [
       b.ctx.slots.snapshot('factory:forge.review.detail').length === 1,
-      b.ctx.slots.entries('main').some(item => item.component === ReviewPage),
+      b.ctx.slots.entries('main').some(item => item.component === LazyReviewPage),
       b.ctx.slots.entries('sidebar.panellist').some(item => item.component === ReviewNavIcon),
       b.ctx.slots.entries('sidebar.panellist.trailing').some(item => item.component === ReviewNavCount),
-      b.ctx.slots.entries('forge.review.conversation').some(item => item.component === ReviewConversation),
+      b.ctx.slots.entries('forge.review.conversation').some(item => item.component === LazyReviewConversation),
       b.ctx.slots.entries('sidebar.right.pane.tab').some(item => item.component === ReviewTabBody),
       b.ctx.slots.entries('sidebar.right.pane.tab.title').some(item => item.component === ReviewTabTitle),
     ]
@@ -1856,7 +1857,7 @@ describe('mountForgePanel review page card actions', () => {
 
   async function card() {
     const f = await fixture()
-    const value = f.entry('main', ReviewPage)?.inject?.()
+    const value = f.entry('main', LazyReviewPage)?.inject?.()
     assert(value !== undefined && isReviewPageFace(value))
     const showChanges = vi.fn()
     return { ...f, actions: value.actionsFor(url, showChanges), showChanges }

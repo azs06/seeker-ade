@@ -150,11 +150,14 @@ export class LocalTerminalHandle implements SubprocessTerminalHandle {
     this.terminal.resize(cols, rows)
   }
 
-  // Local inspection is synchronous; the seam returns a promise for remote transports.
-  // oxlint-disable-next-line typescript/require-await -- Preserve promise rejection semantics at the async provider contract.
   async inspectForeground(): Promise<SubprocessTerminalForeground | undefined> {
-    this.descendants(this.inspector.snapshot())
-    const processGroupId = this.inspector.foregroundPgid(this.pid)
+    const observed = this.inspector.snapshotAsync !== undefined
+      ? await this.inspector.snapshotAsync()
+      : this.inspector.snapshot()
+    this.descendants(observed)
+    const processGroupId = this.inspector.foregroundPgidAsync !== undefined
+      ? await this.inspector.foregroundPgidAsync(this.pid)
+      : this.inspector.foregroundPgid(this.pid)
     if (processGroupId === undefined) return undefined
     return {
       processGroupId,
@@ -162,7 +165,6 @@ export class LocalTerminalHandle implements SubprocessTerminalHandle {
     }
   }
 
-  // oxlint-disable-next-line typescript/require-await -- Local inspection is synchronous; SSH shares this promise interface.
   async inspectActivity(): Promise<SubprocessTerminalActivity> {
     let state: SubprocessTerminalActivity['state'] = this.quiescent ? 'idle' : 'unknown'
     let revision = 0
@@ -170,7 +172,9 @@ export class LocalTerminalHandle implements SubprocessTerminalHandle {
       try {
         const shell = this.shellActivity?.inspect(this.pid) ?? { state: 'unknown' as const, revision: 0 }
         revision = shell.revision
-        const observed = this.inspector.snapshot()
+        const observed = this.inspector.snapshotAsync !== undefined
+          ? await this.inspector.snapshotAsync()
+          : this.inspector.snapshot()
         const descendants = this.descendants(observed)
         const root = observed.tree(this.pid).find(member => member.pid === this.pid)
         if (this.exited && this.managedRangeEmpty) state = 'idle'
@@ -179,7 +183,9 @@ export class LocalTerminalHandle implements SubprocessTerminalHandle {
           state = observed.session(this.pid).some(member => observed.alive(member)) ? 'busy' : 'idle'
         }
         else if (observed.complete === true && root?.started === this.rootIdentity?.started && root !== undefined) {
-          const foreground = this.inspector.foregroundPgid(this.pid)
+          const foreground = this.inspector.foregroundPgidAsync !== undefined
+            ? await this.inspector.foregroundPgidAsync(this.pid)
+            : this.inspector.foregroundPgid(this.pid)
           state = foreground === undefined ? 'unknown' : foreground === this.pid ? shell.state : 'busy'
           if (state === 'idle' && this.managedOwner !== undefined) {
             const tasks = this.managedOwner.inspectTaskCount?.()

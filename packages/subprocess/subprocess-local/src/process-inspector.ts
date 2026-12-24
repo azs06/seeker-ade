@@ -1,9 +1,13 @@
 /** Platform process-table inspection for terminal readiness, signals, and teardown. */
 
 import { closeSync, openSync, readFileSync, readdirSync, readlinkSync, readSync, statSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { readdir, readFile } from 'node:fs/promises'
+import { execFile, execFileSync } from 'node:child_process'
+import { promisify } from 'node:util'
 import type { SubprocessTerminalSignal } from '@deepseek-ai/dsh-subprocess'
 import { createWindowsProcessInspector } from './windows-inspector.ts'
+
+const execFileAsync = promisify(execFile)
 
 /** PID plus start identity, preventing teardown escalation after PID reuse. */
 export interface ProcessIdentity {
@@ -57,6 +61,8 @@ export interface ProcessSnapshot {
 /** Injectable OS process operations used by one local PTY session. */
 export interface ProcessInspector {
   foregroundPgid(shellPid: number): number | undefined
+  /** Non-blocking counterpart of {@link foregroundPgid} for async terminal polls. */
+  foregroundPgidAsync?(shellPid: number): Promise<number | undefined>
   /**
    * Report whether the foreground group waits on the terminal shell's stdin.
    *
@@ -71,6 +77,8 @@ export interface ProcessInspector {
    * @throws when the platform process table cannot be enumerated.
    */
   snapshot(): ProcessSnapshot
+  /** Non-blocking counterpart of {@link snapshot} for async terminal polls. */
+  snapshotAsync?(): Promise<ProcessSnapshot>
   /**
    * Return whether the exact identity is a non-quiescent process right now.
    *
@@ -449,6 +457,47 @@ class LinuxProcessInspector extends PosixProcessInspector {
     return tpgid !== undefined && tpgid > 0 ? tpgid : undefined
   }
 
+  /* v8 ignore start -- async /proc bindings mirror sync internals; sync internals carry deterministic unit coverage */
+  async foregroundPgidAsync(shellPid: number): Promise<number | undefined> {
+    if (this.internals !== DEFAULT_INTERNALS) return this.foregroundPgid(shellPid)
+    try {
+      const tpgid = parseProcStat(await readFile(`/proc/${shellPid}/stat`, 'utf8'))?.tpgid
+      return tpgid !== undefined && tpgid > 0 ? tpgid : undefined
+    } catch (_missingProcStat) {
+      return undefined
+    }
+  }
+
+  async snapshotAsync(): Promise<ProcessSnapshot> {
+    if (this.internals !== DEFAULT_INTERNALS) return this.snapshot()
+    let entries: string[]
+    try {
+      entries = await readdir('/proc')
+    } catch (_unreadableProc) {
+      throw new Error('Cannot inspect processes: /proc directory is unreadable')
+    }
+    const pids = entries.filter(entry => /^\d+$/.test(entry)).map(Number)
+    let complete = true
+    const rows: ProcessRow[] = []
+    await Promise.all(pids.map(async (pid) => {
+      try {
+        const stat = parseProcStat(await readFile(`/proc/${pid}/stat`, 'utf8'))
+        if (stat === undefined) { complete = false; return }
+        rows.push({
+          pid,
+          parentPid: stat.parentPid,
+          started: stat.started,
+          session: stat.session,
+          state: stat.state,
+        })
+      } catch (_vanishedProc) {
+        complete = false
+      }
+    }))
+    return new PosixProcessSnapshot(rows, complete)
+  }
+  /* v8 ignore stop */
+
   isStdinWaiting(pgid: number, shellPid: number): boolean {
     const tables = linuxSyscallTables(this.arch)
     if (tables === undefined) return false
@@ -496,9 +545,9 @@ class LinuxProcessInspector extends PosixProcessInspector {
 
 // `ps` exposes neither the session id nor a state column in this format, so a
 // macOS row can answer presence and parentage but never session membership.
-function macProcessTable(internals: ProcessInspectorInternals): { rows: ProcessRow[]; complete: boolean } {
+function parseMacProcessTable(output: string): { rows: ProcessRow[]; complete: boolean } {
   let complete = true
-  const rows = internals.exec('/bin/ps', ['-axo', 'pid=,ppid=,lstart=']).split('\n').flatMap((line) => {
+  const rows = output.split('\n').flatMap((line) => {
     const match = /^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/.exec(line)
     if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined) {
       if (line.trim().length > 0) complete = false
@@ -515,6 +564,10 @@ function macProcessTable(internals: ProcessInspectorInternals): { rows: ProcessR
   return { rows, complete }
 }
 
+function macProcessTable(internals: ProcessInspectorInternals): { rows: ProcessRow[]; complete: boolean } {
+  return parseMacProcessTable(internals.exec('/bin/ps', ['-axo', 'pid=,ppid=,lstart=']))
+}
+
 class MacProcessInspector extends PosixProcessInspector {
   foregroundPgid(shellPid: number): number | undefined {
     try {
@@ -525,11 +578,41 @@ class MacProcessInspector extends PosixProcessInspector {
     }
   }
 
+  /* v8 ignore start -- async /bin/ps avoids blocking the main event loop on production macOS polls */
+  async foregroundPgidAsync(shellPid: number): Promise<number | undefined> {
+    if (this.internals !== DEFAULT_INTERNALS) return this.foregroundPgid(shellPid)
+    try {
+      const { stdout } = await execFileAsync('/bin/ps', ['-o', 'tpgid=', '-p', String(shellPid)], { encoding: 'utf8' })
+      const value = Number(stdout.trim())
+      return Number.isSafeInteger(value) && value > 0 ? value : undefined
+    } catch (_missingProcess) {
+      return undefined
+    }
+  }
+
+  async snapshotAsync(): Promise<ProcessSnapshot> {
+    if (this.internals !== DEFAULT_INTERNALS) return this.snapshot()
+    const { stdout } = await execFileAsync('/bin/ps', ['-axo', 'pid=,ppid=,lstart='], { encoding: 'utf8' })
+    const table = parseMacProcessTable(stdout)
+    return new PosixProcessSnapshot(table.rows, table.complete)
+  }
+  /* v8 ignore stop */
+
   isStdinWaiting(_pgid: number, _shellPid: number): boolean {
     return false
   }
 
   isAlive(identity: ProcessIdentity): boolean {
+    if (this.internals === DEFAULT_INTERNALS) {
+      /* v8 ignore start -- production macOS queries a single PID rather than dumping the full process table */
+      try {
+        const started = this.internals.exec('/bin/ps', ['-o', 'lstart=', '-p', String(identity.pid)]).trim()
+        return started === identity.started
+      } catch (_missingProcess) {
+        return false
+      }
+      /* v8 ignore stop */
+    }
     return macProcessTable(this.internals).rows
       .some(entry => entry.pid === identity.pid && entry.started === identity.started)
   }
