@@ -18,7 +18,7 @@ function NoConversationWidthControls() {
 function ComposerDock({
   useInput, session, renderSlot,
 }: Pick<ConversationContentProps, 'useInput' | 'renderSlot'> & {
-  session: ReturnType<ConversationContentProps['useSession']>
+  session: InputZone['session'] | undefined
 }) {
   const inputState = useInput(s => s)
   const zone: InputZone | undefined =

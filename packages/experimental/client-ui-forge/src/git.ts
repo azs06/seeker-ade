@@ -94,21 +94,6 @@ const GIT_PREFIX = ['--no-optional-locks', '-c', 'core.hooksPath=/dev/null', '-c
 const NOT_A_CHECKOUT = /not a git repository|must be run in a work tree/i
 
 /**
- * Inspect the checkout containing `directory`. Every command runs through the
- * mounted subprocess provider under the Session's sandbox policy and reads
- * refs and configuration only, never the working tree.
- * The top-level and shared Git directories Git prints are resolved
- * through `ctx.fs` into canonical process paths, the form the
- * working-directory service records.
- * @param ctx - context that provides `fs`, `subprocess`, `sandbox`, and `sandboxPolicy`.
- * @param config - executable and process limits.
- * @param session - Session whose sandbox policy and execution world apply.
- * @param directory - absolute directory to inspect.
- * @param signal - cancellation of every command.
- * @returns the checkout facts, shared Git directory, upstream, and remotes, or undefined when `directory` is not inside a checkout.
- * @throws when Git cannot run, fails, times out, or prints more than `maxOutputBytes`.
- */
-/**
  * Resolve only the canonical top-level checkout directory containing `directory`.
  * Uses one `git rev-parse --show-toplevel` call rather than a full checkout inspection.
  * @param ctx - context that provides `fs`, `subprocess`, `sandbox`, and `sandboxPolicy`.
@@ -134,6 +119,21 @@ export async function inspectCheckoutRoot(
   return ctx.fs.processPath(await ctx.fs.resolve(parseTopLevel(top.stdout), { cwd: directory, signal }))
 }
 
+/**
+ * Inspect the checkout containing `directory`. Every command runs through the
+ * mounted subprocess provider under the Session's sandbox policy and reads
+ * refs and configuration only, never the working tree.
+ * The top-level and shared Git directories Git prints are resolved
+ * through `ctx.fs` into canonical process paths, the form the
+ * working-directory service records.
+ * @param ctx - context that provides `fs`, `subprocess`, `sandbox`, and `sandboxPolicy`.
+ * @param config - executable and process limits.
+ * @param session - Session whose sandbox policy and execution world apply.
+ * @param directory - absolute directory to inspect.
+ * @param signal - cancellation of every command.
+ * @returns the checkout facts, shared Git directory, upstream, and remotes, or undefined when `directory` is not inside a checkout.
+ * @throws when Git cannot run, fails, times out, or prints more than `maxOutputBytes`.
+ */
 export async function inspectCheckout(
   ctx: Context,
   config: GitConfig,

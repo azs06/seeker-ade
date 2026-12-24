@@ -43,7 +43,9 @@ import { ContextMeter } from './ContextMeter.tsx'
 import { observeControlRow } from './control-row-layout.ts'
 import css from './InputBar.module.css'
 
-import type { InputState } from '../input/facade.ts'
+import type { InputZone } from '../contract/slots.ts'
+
+type InputState = InputZone['input']
 
 export type InputBarProps = ComposerBarProps<keyof typeof inputBarChildren>
 

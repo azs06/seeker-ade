@@ -9,7 +9,7 @@
 
 import type * as nodeFs from 'node:fs/promises'
 import type * as nodePath from 'node:path'
-import type { BigIntStats } from 'node:fs'
+import type { BigIntStats, Dirent } from 'node:fs'
 import {
   FS_ERROR_CODES, FsError, FsTargetKey, FsVersion,
   type FileSystem, type FsDirEntry, type FsEditRequest, type FsErrorCode, type FsInfo, type FsTarget, type FsWriteIntent,
@@ -623,7 +623,7 @@ export async function fileOperation(
       }
       if (info === null) throw fail('FS_NOT_FOUND', `cannot list "${display}": not found`)
       if (!info.isDirectory()) throw fail('FS_NOT_DIRECTORY', `cannot list "${display}": not a directory`)
-      let dirents: Awaited<ReturnType<typeof fs.readdir>>
+      let dirents: Dirent<string>[]
       try {
         dirents = await fs.readdir(path, { encoding: 'utf8', withFileTypes: true })
       } catch (error) {

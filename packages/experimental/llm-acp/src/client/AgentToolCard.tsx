@@ -24,7 +24,7 @@ const diffTotalsCache = new WeakMap<readonly AgentDiff[], { readonly added: numb
 
 function cachedDiffTotals(
   source: readonly AgentDiff[] | undefined,
-  display: readonly AgentDiff[],
+  display: AgentDiff[],
 ): { readonly added: number; readonly removed: number } | null {
   if (display.length === 0) return null
   if (source !== undefined) {

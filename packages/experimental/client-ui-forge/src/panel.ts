@@ -476,6 +476,7 @@ function sameWorktree(left: ForgePanelWorktree, right: ForgePanelWorktree): bool
  * @param state - recorded worktree and restoration completion.
  * @param directory - the Session's current directory.
  * @param signal - cancellation of the check.
+ * @param inspection - optional checkout inspection already completed for `directory` to skip duplicate rev-parse calls.
  * @returns the unavailable worktree, or null for a valid checkout or a Session working elsewhere.
  * @throws when the filesystem or Git cannot answer.
  */
