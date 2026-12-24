@@ -9,7 +9,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
-import type { AgentPlanEntry, AgentToolOutcome } from '../card.ts'
+import type { AgentDiff, AgentPlanEntry, AgentToolOutcome } from '../card.ts'
 import { diffLabels, terminalLabels } from './labels.ts'
 import { agentCardModel, displayPath, type AgentCardState } from './model.ts'
 import css from './AgentToolCard.module.css'
@@ -18,6 +18,23 @@ type T = TranslateNS<'conversation'>
 
 /** Lines of a diff shown before the middle collapses. */
 const DIFF_MAX_LINES = 9
+
+/** Memoized line totals per immutable recorded diff list so remounts skip Myers diffing. */
+const diffTotalsCache = new WeakMap<readonly AgentDiff[], { readonly added: number; readonly removed: number }>()
+
+function cachedDiffTotals(
+  source: readonly AgentDiff[] | undefined,
+  display: AgentDiff[],
+): { readonly added: number; readonly removed: number } | null {
+  if (display.length === 0) return null
+  if (source !== undefined) {
+    const hit = diffTotalsCache.get(source)
+    if (hit !== undefined) return hit
+  }
+  const computed = diffTotals(display)
+  if (source !== undefined) diffTotalsCache.set(source, computed)
+  return computed
+}
 
 /** Icon and title of each ACP tool kind; unknown kinds use the generic row. */
 function heading(kind: string | undefined, t: T): { readonly icon: ReactNode; readonly title: string } {
@@ -90,7 +107,9 @@ export const AgentToolCard = memo(function AgentToolCard({
   const { state, call, output } = useMemo(() => agentCardModel({ phase, block }), [phase, block])
   const { icon, title } = useMemo(() => heading(call?.kind, t), [call?.kind, t])
   const diffs = useMemo(() => call?.diffs?.map(diff => ({ ...diff, path: displayPath(diff.path, cwd, home) })) ?? [], [call, cwd, home])
-  const totals = useMemo(() => diffs.length === 0 ? null : diffTotals(diffs), [diffs])
+  const totals = useMemo(() => cachedDiffTotals(call?.diffs, diffs), [call?.diffs, diffs])
+  const memoDiffLabels = useMemo(() => diffLabels(t), [t])
+  const memoTerminalLabels = useMemo(() => terminalLabels(t), [t])
   const running = state === 'running' || state === 'preparing'
   const command = call?.kind === 'execute' ? call.command : undefined
   const expandable = command !== undefined || diffs.length > 0 || call?.entries !== undefined || output !== ''
@@ -142,7 +161,7 @@ export const AgentToolCard = memo(function AgentToolCard({
           exitCode={call?.exitCode ?? (failed ? null : 0)}
           running={running}
           maxLines={Infinity}
-          labels={terminalLabels(t)}
+          labels={memoTerminalLabels}
           className={css.terminal}
         />
       )
@@ -152,7 +171,7 @@ export const AgentToolCard = memo(function AgentToolCard({
     }
     return (
       <>
-        {diffs.length > 0 && <DiffBlock diffs={diffs} labels={diffLabels(t)} maxLines={DIFF_MAX_LINES} className={css.diff} />}
+        {diffs.length > 0 && <DiffBlock diffs={diffs} labels={memoDiffLabels} maxLines={DIFF_MAX_LINES} className={css.diff} />}
         {output !== '' && (diffs.length === 0 || failed) && (
           <div className={css.output} data-error={state === 'error' || undefined} role="region" aria-label={t('row.output')} tabIndex={0}>{output}</div>
         )}

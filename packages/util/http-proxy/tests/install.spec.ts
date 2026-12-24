@@ -21,9 +21,9 @@ let originUrl: string
 /**
  * The target for every assertion about a tunnelled hop. It is deliberately not loopback: no policy
  * routes this machine through a proxy, so a loopback target could only ever prove a direct hop. The
- * host never resolves — the client connects to the proxy, which answers the absolute-form request.
+ * host never resolves, because `.invalid` is reserved for that — the client connects to the proxy, which answers the absolute-form request.
  */
-const proxyTarget = 'http://origin.test/probe'
+const proxyTarget = 'http://origin.invalid/probe'
 
 function listen(server: Server): Promise<AddressInfo> {
   return new Promise((resolve) => {
@@ -107,7 +107,7 @@ describe('installProxyFromEnvironment', () => {
   })
 
   it('connects directly when the bypass list covers the target', async () => {
-    const { dispose } = await install(env({ HTTP_PROXY: proxyUrl, NO_PROXY: 'origin.test' }))
+    const { dispose } = await install(env({ HTTP_PROXY: proxyUrl, NO_PROXY: 'origin.invalid' }))
     try {
       await expect(fetch(proxyTarget, { signal: AbortSignal.timeout(1500) })).rejects.toThrow()
       expect(proxied).toEqual([])
@@ -225,7 +225,7 @@ describe('proxyRouteFor', () => {
   })
 
   it('is direct for a bypassed URL, and direct with nothing installed', async () => {
-    const { dispose } = await install(proxyAll('origin.test'))
+    const { dispose } = await install(proxyAll('origin.invalid'))
     try {
       expect(proxyRouteFor(new URL(proxyTarget))).toEqual({ proxied: false })
     } finally {

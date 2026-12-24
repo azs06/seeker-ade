@@ -164,29 +164,42 @@ export function CodeBlock({
     nextLine: number
     body: ReactNode
   } | null>(null)
+  const settledBodyRef = useRef<{ code: string; lang: string | undefined; body: ReactNode } | null>(null)
   const settledRef = useRef(false)
   const streamedBody = useMemo(() => {
     // A diff fence draws its own rows; the session's single-language stream is unused.
     if (!highlighting || diffRows !== undefined) {
       sessionRef.current = null
       lineCacheRef.current = null
+      settledBodyRef.current = null
       settledRef.current = false
       return undefined
     }
     if (streaming !== true) {
       const previous = lineCacheRef.current
       if (previous !== null && previous.code === trimmed && previous.lang === lang) {
+        // Release the incremental Shiki session and line caches once the fence settles, keeping only its rendered body.
+        settledBodyRef.current = { code: previous.code, lang: previous.lang, body: previous.body }
+        sessionRef.current = null
+        lineCacheRef.current = null
         settledRef.current = true
         return previous.body
       }
+      const settled = settledBodyRef.current
+      if (settled !== null && settled.code === trimmed && settled.lang === lang) {
+        settledRef.current = true
+        return settled.body
+      }
       sessionRef.current = null
       lineCacheRef.current = null
+      settledBodyRef.current = null
       settledRef.current = true
       return undefined
     }
     if (settledRef.current) {
       sessionRef.current = null
       lineCacheRef.current = null
+      settledBodyRef.current = null
       settledRef.current = false
     }
     sessionRef.current ??= new StreamingHighlightSession()

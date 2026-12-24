@@ -32,9 +32,20 @@ function commandText(rawInput: unknown): string | undefined {
   return script ?? command.join(' ')
 }
 
-/** Remove one Markdown code fence that wraps the complete text. */
+/** Remove one Markdown code fence that wraps the complete text without backtracking on large outputs. */
 function unfence(text: string): string {
-  return /^(`{3,})[^\n`]*\n([\s\S]*?)\n?\1\s*$/u.exec(text)?.[2] ?? text
+  if (!text.startsWith('```')) return text
+  let fenceLen = 3
+  while (fenceLen < text.length && text.charCodeAt(fenceLen) === 96) fenceLen++
+  const firstNewline = text.indexOf('\n', fenceLen)
+  if (firstNewline === -1) return text
+  if (text.indexOf('`', fenceLen) !== -1 && text.indexOf('`', fenceLen) < firstNewline) return text
+  const trimmed = text.trimEnd()
+  const fence = text.slice(0, fenceLen)
+  if (trimmed.length < firstNewline + 1 + fenceLen || !trimmed.endsWith(fence)) return text
+  const bodyEnd = trimmed.length - fenceLen
+  const contentEnd = bodyEnd > firstNewline + 1 && trimmed.charCodeAt(bodyEnd - 1) === 10 ? bodyEnd - 1 : bodyEnd
+  return trimmed.slice(firstNewline + 1, contentEnd)
 }
 
 /** Text of the agent's display content, falling back to the raw result fields agents commonly use. */
@@ -62,6 +73,8 @@ export class RemoteToolCall {
   private paths: readonly string[] = []
   private readonly settlement = Promise.withResolvers<AgentToolSettlement>()
   private done = false
+  private cachedTeam: ReturnType<typeof teamCall> | undefined
+  private teamDirty = true
 
   /**
    * @param toolCallId - the agent's id for the call, used as its title until one arrives.
@@ -81,9 +94,17 @@ export class RemoteToolCall {
     return this.done
   }
 
+  private resolveTeam(): ReturnType<typeof teamCall> {
+    if (this.teamDirty) {
+      this.cachedTeam = teamCall(this.title, this.rawInput)
+      this.teamDirty = false
+    }
+    return this.cachedTeam
+  }
+
   /** Whether the call delegates to a subagent, whose own activity streams while it runs. */
   get delegates(): boolean {
-    return this.kind === 'think' || teamCall(this.title, this.rawInput) !== undefined
+    return this.kind === 'think' || this.resolveTeam() !== undefined
   }
 
   /**
@@ -92,8 +113,14 @@ export class RemoteToolCall {
    */
   merge(update: ToolCall | ToolCallUpdate): void {
     if (update.kind !== undefined && update.kind !== null) this.kind = update.kind
-    if (update.title !== undefined && update.title !== null && update.title !== '') this.title = update.title
-    if (update.rawInput !== undefined) this.rawInput = update.rawInput
+    if (update.title !== undefined && update.title !== null && update.title !== '') {
+      this.title = update.title
+      this.teamDirty = true
+    }
+    if (update.rawInput !== undefined) {
+      this.rawInput = update.rawInput
+      this.teamDirty = true
+    }
     if (update.rawOutput !== undefined) this.rawOutput = update.rawOutput
     if (update.content !== undefined && update.content !== null) this.content = update.content
     if (update.locations !== undefined && update.locations !== null) this.paths = update.locations.map(location => location.path)
@@ -121,7 +148,7 @@ export class RemoteToolCall {
    * @returns the current title, kind, command, and paths.
    */
   describe(): AgentToolCall {
-    const team = teamCall(this.title, this.rawInput)
+    const team = this.resolveTeam()
     if (team !== undefined) return { kind: 'think', title: team.title }
     const command = this.kind === 'execute' ? commandText(this.rawInput) : undefined
     const paths = [...new Set([...this.paths, ...this.diffs().map(diff => diff.path)])]

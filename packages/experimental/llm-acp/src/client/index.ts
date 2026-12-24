@@ -30,12 +30,29 @@ export function apply(ctx: Context): void {
     }, ModelLabel))
   })
   ctx.inject(['inputTriggers', 'remote', 'remote.models'], (scope) => {
-    scope.effect(() => scope.inputTriggers.registerSource(createAgentMentionSource(async () => {
-      const catalog = await scope.remote.models.catalog()
-      if (!catalog.ok) {
-        throw /* plain-error: the input menu contains and reports a failed source. */ new Error(`${catalog.error.code}: ${catalog.error.message}`)
-      }
-      return catalog.value.groups
-    })), 'llm-acp: @ agent source')
+    type CatalogResult = Awaited<ReturnType<typeof scope.remote.models.catalog>>
+    type Groups = Extract<CatalogResult, { readonly ok: true }>['value']['groups']
+    let cached: Promise<Groups> | undefined
+    const invalidate = (): void => { cached = undefined }
+    scope.effect(() => [
+      scope.remote.$on('llm/adapters-updated', invalidate),
+      scope.remote.$on('llm/models-updated', invalidate),
+    ], 'llm-acp: model catalog updates')
+    scope.on('connection/reset', invalidate)
+    const loadGroups = (): Promise<Groups> => {
+      if (cached !== undefined) return cached
+      const request = scope.remote.models.catalog().then((catalog) => {
+        if (!catalog.ok) {
+          throw /* plain-error: the input menu contains and reports a failed source. */ new Error(`${catalog.error.code}: ${catalog.error.message}`)
+        }
+        return catalog.value.groups
+      })
+      cached = request
+      void request.catch(() => {
+        if (cached === request) cached = undefined
+      })
+      return request
+    }
+    scope.effect(() => scope.inputTriggers.registerSource(createAgentMentionSource(loadGroups)), 'llm-acp: @ agent source')
   })
 }

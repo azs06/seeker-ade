@@ -341,8 +341,9 @@ export class SessionPanel {
     let blocker: ForgeWorktreeBlocker | null = null
     let local: ForgeLocalChanges | null = null
     let upstream: Upstream | null = null
+    let inspection: Inspection | undefined
     try {
-      const inspection = await inspectCheckout(this.ctx, this.config, this.session, directory, this.lifetime.signal)
+      inspection = await inspectCheckout(this.ctx, this.config, this.session, directory, this.lifetime.signal)
       if (inspection === undefined) {
         checkout = { state: 'none' }
         blocker = 'not-git'
@@ -359,7 +360,9 @@ export class SessionPanel {
     let missing: ForgeMissingWorktree | null = null
     try {
       missing = await missingWorktree(
-        this.ctx, this.config, this.session, this.worktreeStates.stateOf(this.session), directory, this.lifetime.signal)
+        this.ctx, this.config, this.session, this.worktreeStates.stateOf(this.session), directory, this.lifetime.signal,
+        inspection,
+      )
     } catch (_worktreeUnreadable) {
       // Without an answer from the filesystem or Git the panel offers no restoration.
     }
@@ -473,6 +476,7 @@ function sameWorktree(left: ForgePanelWorktree, right: ForgePanelWorktree): bool
  * @param state - recorded worktree and restoration completion.
  * @param directory - the Session's current directory.
  * @param signal - cancellation of the check.
+ * @param inspection - optional checkout inspection already completed for `directory` to skip duplicate rev-parse calls.
  * @returns the unavailable worktree, or null for a valid checkout or a Session working elsewhere.
  * @throws when the filesystem or Git cannot answer.
  */
@@ -483,24 +487,35 @@ export async function missingWorktree(
   state: ForgeWorktreeState,
   directory: string,
   signal: AbortSignal,
+  inspection?: Inspection,
 ): Promise<ForgeMissingWorktree | null> {
   const created = state.created
   if (created === null || !within(created.path, directory)) return null
   if (!state.restoring && await ctx.fs.lstat(created.path, undefined, signal) !== undefined) {
-    const git = gitIn(ctx, config, session, created.path, signal)
-    const top = await git('rev-parse', ['rev-parse', '--show-toplevel'], [0, 128])
-    if (top.exitCode === 0) {
-      const target = await ctx.fs.resolve(created.path, { signal })
-      const root = await ctx.fs.resolve(top.stdout.replace(/\r?\n$/, ''), { cwd: created.path, signal })
-      if (root.targetKey === target.targetKey) {
-        const common = await git('common-dir', ['rev-parse', '--path-format=absolute', '--git-common-dir'])
-        const source = await gitIn(ctx, config, session, created.repositoryRoot, signal, created.repositoryRoot)(
-          'common-dir', ['rev-parse', '--path-format=absolute', '--git-common-dir'],
-        )
-        const actual = await ctx.fs.resolve(common.stdout.replace(/\r?\n$/, ''), { cwd: created.path, signal })
-        const expected = await ctx.fs.resolve(source.stdout.replace(/\r?\n$/, ''), { cwd: created.repositoryRoot, signal })
-        if (actual.targetKey === expected.targetKey) return null
+    const target = await ctx.fs.resolve(created.path, { signal })
+    let matchedCommonDir: string | undefined
+    if (inspection !== undefined) {
+      const inspectedRoot = await ctx.fs.resolve(inspection.checkout.root, { signal })
+      if (inspectedRoot.targetKey === target.targetKey) matchedCommonDir = inspection.commonDir
+    }
+    if (matchedCommonDir === undefined) {
+      const git = gitIn(ctx, config, session, created.path, signal)
+      const parsed = await git('rev-parse', ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'], [0, 128])
+      if (parsed.exitCode === 0) {
+        const [rawTop, rawCommon] = parsed.stdout.replace(/\r?\n$/, '').split(/\r?\n/)
+        if (rawTop !== undefined && rawCommon !== undefined) {
+          const root = await ctx.fs.resolve(rawTop, { cwd: created.path, signal })
+          if (root.targetKey === target.targetKey) matchedCommonDir = rawCommon
+        }
       }
+    }
+    if (matchedCommonDir !== undefined) {
+      const source = await gitIn(ctx, config, session, created.repositoryRoot, signal, created.repositoryRoot)(
+        'common-dir', ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+      )
+      const actual = await ctx.fs.resolve(matchedCommonDir, { cwd: created.path, signal })
+      const expected = await ctx.fs.resolve(source.stdout.replace(/\r?\n$/, ''), { cwd: created.repositoryRoot, signal })
+      if (actual.targetKey === expected.targetKey) return null
     }
   }
   try {

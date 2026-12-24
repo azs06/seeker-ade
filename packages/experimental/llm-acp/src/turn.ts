@@ -33,12 +33,16 @@ type Item = UpdateContent | { readonly kind: 'call'; readonly call: Recorded } |
 /** A running or finished remote turn. */
 export class RemoteTurn {
   private readonly queue: Item[] = []
+  private queueHead = 0
   private readonly describer = new UpdateDescriber()
   private readonly tools = new Map<string, RemoteToolCall>()
+  /** Calls not yet settled; iterated on text arrival instead of rescanning settled tools. */
+  private readonly openTools = new Set<RemoteToolCall>()
   /** Calls whose details may still change, each with its quiet timer. */
   private readonly unannounced = new Map<RemoteToolCall, NodeJS.Timeout | undefined>()
   private readonly recorded = new Map<ToolCallId, Recorded>()
   private readonly followUps: AcpContentBlock[][] = []
+  private followUpHead = 0
   private readonly cancellation = new AbortController()
   private lastPlan = ''
   private wake: (() => void) | undefined
@@ -145,13 +149,20 @@ export class RemoteTurn {
     let calls = 0
     try {
       for (;;) {
-        const item = this.queue[0]
+        const item = this.queue[this.queueHead]
         if (calls > 0 && (item === undefined ? this.unannounced.size === 0 : item.kind !== 'call')) {
           yield { type: 'finish', reason: { kind: 'tool-calls' }, ...replay }
           return
         }
         if (item !== undefined) {
-          this.queue.shift()
+          this.queueHead++
+          if (this.queueHead === this.queue.length) {
+            this.queue.length = 0
+            this.queueHead = 0
+          } else if (this.queueHead > 64 && this.queueHead * 2 >= this.queue.length) {
+            this.queue.splice(0, this.queueHead)
+            this.queueHead = 0
+          }
           if (item.kind === 'call') {
             calls++
             yield* writer.toolCall(item.call.callId, AGENT_TOOL, JSON.stringify(item.call.describe()))
@@ -185,7 +196,14 @@ export class RemoteTurn {
     try {
       let reason: StopReason = 'end_turn'
       if (first.length > 0) reason = await this.prompt(first)
-      for (let next = this.followUps.shift(); next !== undefined; next = this.followUps.shift()) {
+      while (this.followUpHead < this.followUps.length) {
+        const next = this.followUps[this.followUpHead]
+        this.followUpHead++
+        if (this.followUpHead === this.followUps.length) {
+          this.followUps.length = 0
+          this.followUpHead = 0
+        }
+        if (next === undefined) continue
         this.push({ kind: 'new-prompt' })
         reason = await this.prompt(next)
       }
@@ -198,6 +216,7 @@ export class RemoteTurn {
     this.flush()
     for (const call of this.tools.values()) this.finish(call, failure)
     this.tools.clear()
+    this.openTools.clear()
     this.options.onEnd?.()
     this.wake?.()
   }
@@ -236,9 +255,14 @@ export class RemoteTurn {
     if (content === undefined) return
     this.flush()
     // The model writes its reply only after it has every earlier result.
-    if (content.kind === 'text') {
-      for (const call of this.tools.values()) {
-        if (!call.delegates) call.settle()
+    if (content.kind === 'text' && this.openTools.size > 0) {
+      for (const call of this.openTools) {
+        if (call.isSettled) {
+          this.openTools.delete(call)
+        } else if (!call.delegates) {
+          call.settle()
+          this.openTools.delete(call)
+        }
       }
     }
     this.push(content)
@@ -249,10 +273,12 @@ export class RemoteTurn {
     if (call === undefined) {
       call = new RemoteToolCall(update.toolCallId, this.options.maxOutputChars)
       this.tools.set(update.toolCallId, call)
+      this.openTools.add(call)
       this.unannounced.set(call, undefined)
     }
     const wasSettled = call.isSettled
     call.merge(update)
+    if (call.isSettled) this.openTools.delete(call)
     if (this.unannounced.has(call)) {
       if (call.isSettled || update.status === 'in_progress') this.announce(call)
       else this.awaitQuiet(call)

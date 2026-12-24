@@ -5,7 +5,7 @@ import { TextNode } from 'lexical'
 import { registerLexicalTextEntity } from '@lexical/text'
 import { mergeRegister } from '@lexical/utils'
 import { $getRoot, HISTORY_MERGE_TAG } from 'lexical'
-import { scanTextRefs } from '../decorations.ts'
+import { findFirstTextRef } from '../decorations.ts'
 import css from './composer-editor.module.css'
 
 /** JSON form of one text-ref node. */
@@ -101,7 +101,7 @@ export function registerTextRefDecoration(
   lexiconOf: () => ReadonlyMap<'/' | '@', readonly string[]>,
 ): () => void {
   const getMatch: TextRefMatch = (text) => {
-    const range = scanTextRefs(text, lexiconOf())[0]
+    const range = findFirstTextRef(text, lexiconOf())
     return range === undefined ? null : { start: range.start, end: range.end }
   }
   return mergeRegister(

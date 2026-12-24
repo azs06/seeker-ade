@@ -22,7 +22,7 @@ import type {} from '@deepseek-ai/dsh-session-query'
 import { deadline, MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
-import { gitIn, hasBranch, inspectCheckout } from './git.ts'
+import { gitIn, hasBranch, inspectCheckout, inspectCheckoutRoot } from './git.ts'
 import type { Inspection } from './git.ts'
 import { branchNameProblem, LOCAL_REF_PREFIX } from './branch-name.ts'
 import { parseDiff } from './diff.ts'
@@ -169,6 +169,8 @@ export class ForgePanelController extends TypertRemoteService {
   private readonly staged = new Map<SessionId, string>()
   /** Review page streams of change requests shown in full, which a review change makes publish again. */
   private readonly reviewFollowers = new Set<{ readonly key: ChangeRequestKey; readonly emit: () => void }>()
+  /** In-flight checkout root lookups deduplicated across concurrent `localText` reads. */
+  private readonly inFlightRoots = new Map<string, Promise<string>>()
   private readonly stopPanels: () => Promise<void>
   private readonly stopStates: () => Promise<void>
 
@@ -969,6 +971,10 @@ export class ForgePanelController extends TypertRemoteService {
   @Remote
   async localText(session: Session, scope: ForgeLocalScope, path: string, signal: AbortSignal): Promise<string> {
     signal.throwIfAborted()
+    if ((scope.head ?? null) === null) {
+      const root = await this.checkoutRootOf(session, signal)
+      return await diffing(localText(this.home, this.config, session, root, scope, path, signal, 'HEAD'))
+    }
     const { inspection, tip } = await this.localTarget(session, scope.head ?? null, scope.kind !== 'branch', signal)
     return await diffing(localText(this.home, this.config, session, inspection.checkout.root, scope, path, signal, tip))
   }
@@ -1709,6 +1715,37 @@ export class ForgePanelController extends TypertRemoteService {
     }
     if (working) throw new RemoteError('forgePanel/no-working-tree', 'No worktree has the branch checked out, so it has no working tree', {})
     return { inspection: own, created: null, tip, worktree: null, against }
+  }
+
+  /** Resolve only the checkout root for `localText`, deduplicating concurrent lookups for the same Session directory. */
+  private async checkoutRootOf(session: Session, signal: AbortSignal): Promise<string> {
+    const directory = this.home.workingDirectory.get(session)
+    const key = `${session.id}\u0000${directory}`
+    let shared = this.inFlightRoots.get(key)
+    if (shared === undefined) {
+      const lookup = (async (): Promise<string> => {
+        const root = await inspectCheckoutRoot(this.home, this.config, session, directory, this.hostStreams.signal)
+        if (root === undefined) {
+          throw new RemoteError('forgePanel/not-a-checkout', 'The Session\'s directory is not inside a Git checkout', {})
+        }
+        return root
+      })()
+      shared = lookup
+      this.inFlightRoots.set(key, lookup)
+      const cleanup = (): void => {
+        if (this.inFlightRoots.get(key) === lookup) this.inFlightRoots.delete(key)
+      }
+      lookup.then(cleanup, cleanup)
+    }
+    signal.throwIfAborted()
+    const aborted = Promise.withResolvers<never>()
+    const onAbort = (): void => { aborted.reject(signal.reason) }
+    signal.addEventListener('abort', onAbort, { once: true })
+    try {
+      return await Promise.race([shared, aborted.promise])
+    } finally {
+      signal.removeEventListener('abort', onAbort)
+    }
   }
 
   /** Inspect the checkout of the Session's current directory, which local diffs read. */

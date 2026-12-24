@@ -21,7 +21,7 @@
  * @module @deepseek-ai/dsh-app-boot/profile
  */
 
-import { createRequire } from 'node:module'
+import { createRequire, isBuiltin } from 'node:module'
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
@@ -370,18 +370,50 @@ function collectInstallationScopePackages(
   // BFS over the resolvable dependency graph; the visited set is the link
   // map itself (first resolution wins, matching Node's own nearest-wins).
   const queue: { anchor: string; manifest: ProfileManifest }[] = [{ anchor: canonicalAnchor, manifest: appManifest }]
-  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+  const realDirCache = new Map<string, string>()
+  const existsCache = new Map<string, boolean>()
+  const cachedRealDir = (dir: string): string => {
+    let real = realDirCache.get(dir)
+    if (real === undefined) {
+      real = realModuleDirectory(dir)
+      realDirCache.set(dir, real)
+    }
+    return real
+  }
+  const hasManifest = (candidate: string): boolean => {
+    let present = existsCache.get(candidate)
+    if (present === undefined) {
+      present = existsSync(join(candidate, 'package.json'))
+      existsCache.set(candidate, present)
+    }
+    return present
+  }
+  for (let index = 0; index < queue.length; index++) {
+    const next = queue[index]
+    if (next === undefined) continue
+    const deps = profileDependencyNames(next.manifest)
+    let searchPaths: readonly string[] | undefined
     // Peer dependencies participate: Service Definition packages (dsh-subprocess,
     // dsh-compaction, ...) are peers of their implementations, never plain
     // dependencies, yet out-of-tree plugins import them directly.
     /* v8 ignore next -- a real app manifest always declares dependencies */
-    for (const dep of profileDependencyNames(next.manifest)) {
-      if (links.has(dep)) continue
-      const dir = packageDirFromAnchor(next.anchor, dep)
+    for (const dep of deps) {
+      // Node loads its own module for a builtin name and reports no search paths for it.
+      if (links.has(dep) || isBuiltin(dep)) continue
+      // Every other name has the same search paths from one anchor.
+      searchPaths ??= createRequire(next.anchor).resolve.paths(dep) ?? []
+      let dir: string | undefined
+      for (const searchPath of searchPaths) {
+        const candidate = join(searchPath, dep)
+        if (hasManifest(candidate)) {
+          dir = candidate
+          break
+        }
+      }
       // A declared-but-uninstalled dependency cannot be a loader-visible
       // plugin; skip it rather than fail the whole boot.
       if (dir === undefined) continue
-      const manifestPath = join(realModuleDirectory(dir), 'package.json')
+      const manifestPath = join(cachedRealDir(dir), 'package.json')
       let manifest: ProfileManifest
       try {
         manifest = skippedBundles.has(dep) ? readProfileManifest('dsh', dir) : readPackageManifest(manifestPath)

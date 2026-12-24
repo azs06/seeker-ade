@@ -69,7 +69,7 @@ describe('Session permissions for Git inspection', () => {
     await expect(inspectCheckout(ctx, CONFIG, current, repo, live())).resolves.toMatchObject({ checkout: { branch: 'main' } })
     await expect(hasBranch(ctx, CONFIG, current, repo, 'main', live())).resolves.toBe(true)
 
-    expect(record.calls).toHaveLength(mode === 'danger-full-access' ? 0 : 8)
+    expect(record.calls).toHaveLength(mode === 'danger-full-access' ? 0 : 6)
     expect(record.calls.every(call => call.policy.mode === mode)).toBe(true)
     expect(await readFile(index)).toEqual(before)
     expect((await stat(index)).mtimeMs).toBe(beforeStat.mtimeMs)
@@ -88,7 +88,7 @@ describe('Session permissions for Git inspection', () => {
 
     if (mode === 'danger-full-access') {
       await expect(inspectCheckout(ctx, CONFIG, current, repo, live())).resolves.toMatchObject({ checkout: { branch: 'main' } })
-      expect(spawn).toHaveBeenCalledTimes(7)
+      expect(spawn).toHaveBeenCalledTimes(5)
     } else {
       await expect(inspectCheckout(ctx, CONFIG, current, repo, live())).rejects.toBe(failure)
       expect(spawn).not.toHaveBeenCalled()
@@ -97,7 +97,7 @@ describe('Session permissions for Git inspection', () => {
 })
 
 describe('inspectCheckout', () => {
-  it('reads the root, shared Git directory, branch, commit, upstream, and remotes of the checkout with seven read-only commands', async () => {
+  it('reads the root, shared Git directory, branch, commit, upstream, and remotes of the checkout with five read-only commands', async () => {
     const root = await directory()
     const repo = await repository(root)
     await git(root, 'init', '--bare', '-b', 'main', 'origin.git')
@@ -119,14 +119,14 @@ describe('inspectCheckout', () => {
       { name: 'fake', urls: ['https://fake.test/octo/demo.git'] },
       { name: 'origin', urls: [join(root, 'origin.git')] },
     ]))
-    expect(record.calls[0]?.argv.slice(1 + GIT_PREFIX.length)).toEqual(['rev-parse', '--show-toplevel'])
+    expect(record.calls[0]?.argv.slice(1 + GIT_PREFIX.length)).toEqual([
+      'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir', '--git-dir',
+    ])
     expect(commands(record)).toEqual([
       'remote -v',
       'rev-parse --abbrev-ref --symbolic-full-name @{upstream}',
-      'rev-parse --path-format=absolute --git-common-dir',
-      'rev-parse --path-format=absolute --git-dir',
+      'rev-parse --path-format=absolute --show-toplevel --git-common-dir --git-dir',
       'rev-parse --short HEAD',
-      'rev-parse --show-toplevel',
       'symbolic-ref --quiet HEAD',
     ])
     for (const call of record.calls) {
@@ -219,9 +219,7 @@ describe.skipIf(!posix)('inspectCheckout with a stand-in Git', () => {
     const log = join(root, 'env.log')
     const fake = await script(join(root, 'git'), [
       'case "$*" in',
-      `  *--show-toplevel*) env | grep -E '^(GIT_|LC_ALL)' | sort > "${log}"; echo /work/repo ;;`,
-      '  *--git-common-dir*) echo /work/repo/.git ;;',
-      '  *--git-dir*) echo /work/repo/.git ;;',
+      `  *--show-toplevel*) env | grep -E '^(GIT_|LC_ALL)' | sort > "${log}"; printf '%s\\n%s\\n%s\\n' /work/repo /work/repo/.git /work/repo/.git ;;`,
       '  *symbolic-ref*) exit 1 ;;',
       '  *--abbrev-ref*) exit 128 ;;',
       'esac',
@@ -251,9 +249,7 @@ describe.skipIf(!posix)('inspectCheckout with a stand-in Git', () => {
     await symlink(repo, alias)
     const fake = await script(join(root, 'git'), [
       'case "$*" in',
-      `  *--show-toplevel*) echo "${alias}/" ;;`,
-      `  *--git-common-dir*) echo "${alias}/.git" ;;`,
-      `  *--git-dir*) echo "${alias}/.git" ;;`,
+      `  *--show-toplevel*) printf '%s\\n%s\\n%s\\n' "${alias}/" "${alias}/.git" "${alias}/.git" ;;`,
       '  *"rev-parse --short"*) echo 0a1b2c3 ;;',
       '  *symbolic-ref*) echo refs/heads/main ;;',
       '  *--abbrev-ref*) echo origin/main ;;',
@@ -291,8 +287,6 @@ describe.skipIf(!posix)('inspectCheckout with a stand-in Git', () => {
   })
 
   it.each([
-    ['common-dir', '*--git-common-dir*) echo "fatal: bad common dir" >&2; exit 128 ;;', 'git common-dir failed (128): fatal: bad common dir'],
-    ['git-dir', '*--git-dir*) echo "fatal: bad git dir" >&2; exit 128 ;;', 'git git-dir failed (128): fatal: bad git dir'],
     ['head', '*"rev-parse --short"*) echo "fatal: bad object" >&2; exit 2 ;;', 'git head failed (2): fatal: bad object'],
     ['symbolic-ref', '*symbolic-ref*) echo "fatal: bad HEAD" >&2; exit 128 ;;', 'git symbolic-ref failed (128): fatal: bad HEAD'],
     ['upstream', '*--abbrev-ref*) echo "fatal: bad upstream" >&2; exit 1 ;;', 'git upstream failed (1): fatal: bad upstream'],
@@ -302,9 +296,7 @@ describe.skipIf(!posix)('inspectCheckout with a stand-in Git', () => {
     const fake = await script(join(root, 'git'), [
       'case "$*" in',
       `  ${failure}`,
-      '  *--show-toplevel*) echo /work/repo ;;',
-      '  *--git-common-dir*) echo /work/repo/.git ;;',
-      '  *--git-dir*) echo /work/repo/.git ;;',
+      '  *--show-toplevel*) printf \'%s\\n%s\\n%s\\n\' /work/repo /work/repo/.git /work/repo/.git ;;',
       'esac',
     ].join('\n'))
     const ctx = await context(sandboxRecord(), root)
@@ -402,7 +394,7 @@ describe.skipIf(!sandboxUsable)('Git inspection under the local sandbox', () => 
       commonDir: join(repo, '.git'), upstream: null, remotes: [],
     })
 
-    expect(confine).toHaveBeenCalledTimes(7)
+    expect(confine).toHaveBeenCalledTimes(5)
     expect(confine.mock.calls.every(call => call[1].mode === 'read-only')).toBe(true)
     expect((await stat(index)).mtimeMs).toBe(before.mtimeMs)
     await expect(access(join(repo, '.git', 'index.lock'))).rejects.toThrow()
@@ -420,7 +412,7 @@ describe('parallel inspection cleanup', () => {
     const original = ctx.sandbox.confine.bind(ctx.sandbox)
     let sibling: AbortSignal | undefined
     const failure = new Error('inspection failed')
-    const heldArg = '--git-common-dir'
+    const heldArg = 'symbolic-ref'
     const failedArg = 'remote'
     const probe = vi.spyOn(ctx.sandbox, 'confine').mockImplementation(async (argv, policy, signal) => {
       if (argv.includes(heldArg)) {

@@ -148,29 +148,26 @@ export function keyedObservableHook(
   defaultKey?: string,
 ): KeyedSnapshotHook {
   if (source === undefined) return absentKeyedHook
-  let hooks = keyedHookCache.get(source)
-  if (hooks === undefined) {
-    hooks = new Map()
-    keyedHookCache.set(source, hooks)
+  const makeHook = (): KeyedSnapshotHook => (keyOrSelector, second, equal) => {
+    const call = keyedHookCall(defaultKey, keyOrSelector, second, equal)
+    const resolved = call.key === undefined
+      ? undefined
+      : call.member === undefined ? source(call.key) : source(call.key, call.member)
+    const useValue = observableHook(resolved ?? absentSource)
+    return useValue(call.selector ?? identity, call.equal)
   }
-  const cacheKey = defaultKey ?? NO_DEFAULT_KEY
-  let hook = hooks.get(cacheKey)
+  // Scoped default-key hooks are cached per scope binding in `sessionStandardCache`
+  // (a WeakMap freed on scope disposal); caching them here would retain closed session ids forever.
+  if (defaultKey !== undefined) return makeHook()
+  let hook = keyedHookCache.get(source)
   if (hook === undefined) {
-    hook = (keyOrSelector, second, equal) => {
-      const call = keyedHookCall(defaultKey, keyOrSelector, second, equal)
-      const resolved = call.key === undefined
-        ? undefined
-        : call.member === undefined ? source(call.key) : source(call.key, call.member)
-      const useValue = observableHook(resolved ?? absentSource)
-      return useValue(call.selector ?? identity, call.equal)
-    }
-    hooks.set(cacheKey, hook)
+    hook = makeHook()
+    keyedHookCache.set(source, hook)
   }
   return hook
 }
 
-const NO_DEFAULT_KEY = Symbol('no default key')
-const keyedHookCache = new WeakMap<KeyedStandardSource, Map<string | symbol, KeyedSnapshotHook>>()
+const keyedHookCache = new WeakMap<KeyedStandardSource, KeyedSnapshotHook>()
 const identity = (value: unknown): unknown => value
 const absentKeyedHook: KeyedSnapshotHook = (keyOrSelector, second, equal) => {
   const call = keyedHookCall(undefined, keyOrSelector, second, equal)

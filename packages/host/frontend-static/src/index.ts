@@ -17,7 +17,7 @@
  */
 
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
@@ -64,6 +64,14 @@ const STATIC_MISS_CODES: ReadonlySet<string | undefined> = new Set([
   'ENOTDIR',
 ])
 
+const MAX_ETAG_CACHE_ENTRIES = 1024
+
+interface CachedEtag {
+  readonly mtimeMs: number
+  readonly size: number
+  readonly etag: string
+}
+
 /** A Response body that is `bytes` itself, without the copy a buffer body gets. */
 function bytesBody(bytes: Uint8Array): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
@@ -90,6 +98,7 @@ function bytesBody(bytes: Uint8Array): ReadableStream<Uint8Array> {
  */
 async function serveStatic(
   request: Request, distRoot: string, distIndex: string,
+  etagCache: Map<string, CachedEtag>,
   renderIndex?: (html: string) => string,
 ): Promise<Response> {
   const target = resolve(normalize(join(distRoot, decodeURIComponent(new URL(request.url).pathname))))
@@ -106,10 +115,23 @@ async function serveStatic(
       body = renderIndex(html)
       headers = { 'content-type': HTML_MIME }
     } else {
+      const info = await stat(target)
+      if (!info.isFile()) return new Response(null, { status: 404 })
+      const ifNoneMatch = request.headers.get('if-none-match')
+      const cached = etagCache.get(target)
+      if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size && ifNoneMatch === cached.etag) {
+        return new Response(null, { status: 304, headers: { 'cache-control': 'no-cache', etag: cached.etag } })
+      }
       body = await readFile(target)
       // Weak: gzip changes the transferred bytes.
-      const cache = { 'cache-control': 'no-cache', etag: `W/"${createHash('sha1').update(body).digest('base64url')}"` }
-      if (request.headers.get('if-none-match') === cache.etag) return new Response(null, { status: 304, headers: cache })
+      const etag = `W/"${createHash('sha1').update(body).digest('base64url')}"`
+      if (etagCache.size >= MAX_ETAG_CACHE_ENTRIES && !etagCache.has(target)) {
+        const oldest = etagCache.keys().next().value
+        if (oldest !== undefined) etagCache.delete(oldest)
+      }
+      etagCache.set(target, { mtimeMs: info.mtimeMs, size: info.size, etag })
+      const cache = { 'cache-control': 'no-cache', etag }
+      if (ifNoneMatch === etag) return new Response(null, { status: 304, headers: cache })
       headers = { 'content-type': MIME[extname(target)] ?? 'application/octet-stream', ...cache }
     }
   } catch (error) {
@@ -130,6 +152,7 @@ async function serveStatic(
 export function apply(ctx: Context, config: Config): void {
   const distIndex = config.distIndex
   const distRoot = dirname(distIndex)
+  const etagCache = new Map<string, CachedEtag>()
   ctx.effect(() => ctx.webServer.registerFallback({
     auth: (request) => {
       const target = resolve(normalize(join(distRoot, decodeURIComponent(request.url.pathname))))
@@ -138,7 +161,7 @@ export function apply(ctx: Context, config: Config): void {
     resource: (request, peer) => {
       request.signal.throwIfAborted()
       const target = resolve(normalize(join(distRoot, decodeURIComponent(new URL(request.url).pathname))))
-      if (target !== distRoot && target !== distIndex) return serveStatic(request, distRoot, distIndex)
+      if (target !== distRoot && target !== distIndex) return serveStatic(request, distRoot, distIndex, etagCache)
       // WebServer admits every index request before invoking this resource.
       const pagePeer = peer as PeerScope
       const render = (html: string): string => {
@@ -147,7 +170,7 @@ export function apply(ctx: Context, config: Config): void {
         return ctx.webServer.renderIndex(html, pagePeer)
           .replace(/<head(?:\s[^>]*)?>/i, open => `${open}<base href="./">`)
       }
-      return serveStatic(request, distRoot, distIndex, render)
+      return serveStatic(request, distRoot, distIndex, etagCache, render)
     },
   }), 'frontend-static: fallback seat')
 }

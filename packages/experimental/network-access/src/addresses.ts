@@ -194,9 +194,13 @@ export async function serveTailnet(
   })
   let ready = false
   let errors = ''
-  child.stderr.setEncoding('utf8').on('data', (text: string) => { errors += text })
+  const appendError = (text: string): void => {
+    errors += text
+    if (errors.length > 16_384) errors = errors.slice(-16_384)
+  }
+  child.stderr.setEncoding('utf8').on('data', appendError)
   const closed = new Promise<string>((resolve) => {
-    child.once('error', (error) => { errors += error.message })
+    child.once('error', (error) => { appendError(error.message) })
     child.once('close', () => { resolve(errors.trim() || 'no reason given') })
   })
   await new Promise<void>((resolve, reject) => {

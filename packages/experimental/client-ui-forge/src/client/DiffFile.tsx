@@ -8,7 +8,6 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import clsx from 'clsx'
-import { flushSync } from 'react-dom'
 import {
   FileTypeIcon, IconCheckCircleOutlineRegular, IconChevronDownOutlineRegular, IconChevronsUpDownOutlineRegular, IconChevronUpOutlineRegular,
   IconEllipsisOutlineRegular, IconPlusOutlineRegular,
@@ -748,12 +747,11 @@ function Lines({ file, text, open, handlers, split, wrap, review, visible, comme
       if (side === undefined) return
       if (!event.shiftKey || nativeSide !== side) window.getSelection()?.removeAllRanges()
       dragging.current = 'text'
-      // The chosen column must allow selection before the browser starts its native text range.
-      flushSync(() => {
-        setNativeSide(side)
-        select(null)
-        setSelecting(true)
-      })
+      // Set the column lock attribute synchronously so native text selection locks immediately without forcing a sync React commit.
+      event.currentTarget.dataset.nativeSide = side
+      setNativeSide(side)
+      select(null)
+      setSelecting(true)
     }}>{rows}</div>
 }
 

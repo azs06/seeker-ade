@@ -99,6 +99,8 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
   private linuxScopeDecision: Extract<LinuxScopeDecision, { kind: 'scope' }> | undefined
   /** Test hook for platform process inspection; production resolves lazily on terminal spawn. */
   terminalInspector: ProcessInspector | undefined
+  /** Short-lived cache of resolved bare PATH executables to avoid repeated serial PATH scans. */
+  private readonly executableCache = new Map<string, { readonly path: string; readonly expiresAt: number }>()
 
   constructor(ctx: Context) {
     super(ctx)
@@ -180,6 +182,25 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
       )
     }
     const candidates = absolute ? [command] : this.executableCandidates(command, environment)
+    const cacheKey = absolute
+      ? undefined
+      : `${command}\u0000${environmentValue(environment, 'PATH') ?? ''}\u0000${environmentValue(environment, 'PATHEXT') ?? ''}\u0000${process.cwd()}`
+    if (cacheKey !== undefined) {
+      const cached = this.executableCache.get(cacheKey)
+      if (cached !== undefined) {
+        if (Date.now() < cached.expiresAt) {
+          let executable = false
+          try {
+            executable = await isExecutableFile(cached.path)
+          } catch (_cachedCandidateUnusable) {
+            // Fall through to a fresh PATH scan if the cached executable disappeared or lost permissions.
+          }
+          signal?.throwIfAborted()
+          if (executable) return cached.path
+        }
+        this.executableCache.delete(cacheKey)
+      }
+    }
     for (const candidate of candidates) {
       signal?.throwIfAborted()
       let executable = false
@@ -190,7 +211,16 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
         // the final miss receives one stable error.
       }
       signal?.throwIfAborted()
-      if (executable) return candidate
+      if (executable) {
+        if (cacheKey !== undefined) {
+          if (this.executableCache.size >= 256 && !this.executableCache.has(cacheKey)) {
+            const oldest = this.executableCache.keys().next().value
+            if (oldest !== undefined) this.executableCache.delete(oldest)
+          }
+          this.executableCache.set(cacheKey, { path: candidate, expiresAt: Date.now() + 10_000 })
+        }
+        return candidate
+      }
     }
     signal?.throwIfAborted()
     throw new SubprocessExecutableNotFoundError(absolute

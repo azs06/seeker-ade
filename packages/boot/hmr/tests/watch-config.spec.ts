@@ -170,6 +170,19 @@ describe('HMR exact config paths', () => {
     }
   })
 
+  it('refreshes once from a file that already exists, covering edits made before registration', async ({ task }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-hmr-existing-'))
+    hmrRoots.push(dir)
+    const filename = join(dir, 'cordis.patch.yml')
+    writeFileSync(filename, 'edited during boot')
+    const ctx = new Context()
+    onTestFinished(() => ctx.fiber.dispose())
+    const observed: string[] = []
+    await watchConfig(ctx, filename, { awaitWriteFinish: false }, () => { observed.push(readFileSync(filename, 'utf8')) })
+    await eventually(() => observed.length > 0, 'existing config was not observed', task.timeout)
+    expect(observed[0]).toBe('edited during boot')
+  })
+
   it('observes add, change, and unlink outside its module roots', { timeout: 20_000 }, async ({ task, onTestFailed }) => {
     const dir = mkdtempSync(join(tmpdir(), 'dsh-hmr-config-'))
     hmrRoots.push(dir)
