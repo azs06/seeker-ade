@@ -398,10 +398,36 @@ export class BrowserTerminal {
     for (const follower of this.followers) follower.push(frame)
   }
 
+  private pendingOutput = ''
+  private flushTimer: ReturnType<typeof setTimeout> | undefined
+
   private enqueue<T>(operation: () => T | Promise<T>): Promise<T> {
-    const pending = this.operations.then(operation)
+    const pending = this.operations.then(() =>
+      this.pendingOutput.length > 0 ? this.flushPendingOutput().then(operation) : operation(),
+    )
     this.operations = pending.catch(() => { /* The caller owns this operation's failure; later cleanup must still run. */ })
     return pending
+  }
+
+  private async flushPendingOutput(): Promise<void> {
+    if (this.flushTimer !== undefined) {
+      clearTimeout(this.flushTimer)
+      this.flushTimer = undefined
+    }
+    if (this.pendingOutput.length === 0) return
+    const data = this.pendingOutput
+    this.pendingOutput = ''
+    await new Promise<void>((resolve) => { this.screen.write(data, resolve) })
+    this.broadcast({ type: 'output', sequence: ++this.sequence, data })
+    this.advance()
+  }
+
+  private scheduleOutputFlush(): void {
+    if (this.flushTimer !== undefined) return
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = undefined
+      void this.enqueue(() => {})
+    }, 4)
   }
 
   private async consume(): Promise<void> {
@@ -411,24 +437,21 @@ export class BrowserTerminal {
       for await (const chunk of this.handle.output) {
         // Node Readable's iterator is untyped; this provider explicitly emits Buffer chunks.
         const data = decoder.decode(chunk as Buffer, { stream: true })
-        await this.output(data)
+        if (data.length === 0) continue
+        this.pendingOutput += data
+        if (this.pendingOutput.length >= 32_768) await this.enqueue(() => {})
+        else this.scheduleOutputFlush()
       }
-      await this.output(decoder.decode())
+      const tail = decoder.decode()
+      if (tail.length > 0) this.pendingOutput += tail
+      if (this.pendingOutput.length > 0) await this.enqueue(() => {})
       const result = await outcome
       if ('error' in result) throw result.error
       this.info = { ...this.info, state: 'exited', exitCode: result.value.exitCode }
     } catch (error) {
+      if (this.pendingOutput.length > 0) await this.enqueue(() => {})
       this.info = { ...this.info, state: 'failed', error: error instanceof Error ? error.message : String(error) }
     }
     this.broadcastState()
-  }
-
-  private async output(data: string): Promise<void> {
-    if (data.length === 0) return
-    await this.enqueue(async () => {
-      await new Promise<void>((resolve) => { this.screen.write(data, resolve) })
-      this.broadcast({ type: 'output', sequence: ++this.sequence, data })
-      this.advance()
-    })
   }
 }

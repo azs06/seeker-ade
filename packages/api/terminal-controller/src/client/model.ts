@@ -74,6 +74,7 @@ export class TerminalView {
   private mounted = false
   private attachment: TerminalInputAttachment | undefined
   private pendingRender: { revision: number; resolve: () => void } | undefined
+  private renderListener: ((render: NonNullable<TerminalViewState['render']>) => void) | undefined
   private revision = 0
   private creation: Promise<void> | undefined
   private loading: Promise<void> | undefined
@@ -100,6 +101,20 @@ export class TerminalView {
     private readonly shellPath?: string,
     private readonly retain?: (signal: AbortSignal) => Promise<void>,
   ) {}
+
+  /**
+   * Register a direct imperative render consumer so high-frequency output frames bypass React state updates.
+   * @param listener - invoked for each snapshot/output frame; must call `acknowledge(render.revision)`.
+   * @returns disposer that restores store-based delivery.
+   */
+  subscribeRender(listener: (render: NonNullable<TerminalViewState['render']>) => void): () => void {
+    this.renderListener = listener
+    const current = this.state.getSnapshot().render
+    if (current !== undefined) listener(current)
+    return () => {
+      if (this.renderListener === listener) this.renderListener = undefined
+    }
+  }
 
   /**
    * Attach the DOM lifetime, starting the chosen shell or reconnecting the saved process.
@@ -395,7 +410,9 @@ export class TerminalView {
             const aborted = (): void => { this.acknowledge(revision) }
             item.signal.addEventListener('abort', aborted, { once: true })
             this.pendingRender.resolve = () => { item.signal.removeEventListener('abort', aborted); resolve() }
-            this.patch({ render: { revision, frame } })
+            const render = { revision, frame }
+            if (this.renderListener !== undefined) this.renderListener(render)
+            else this.patch({ render })
             if (item.signal.aborted) aborted()
           })
         }

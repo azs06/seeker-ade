@@ -143,7 +143,18 @@ function TerminalScreen({ state, model, visible, label, theme }: {
     }
     const observer = new ResizeObserver(measure)
     observer.observe(node)
+    const applyRender = (render: NonNullable<TerminalViewState['render']>): void => {
+      if (render.revision <= lastRevision.current) return
+      lastRevision.current = render.revision
+      if (render.frame.type === 'snapshot') {
+        xterm.reset()
+        xterm.resize(render.frame.info.cols, render.frame.info.rows)
+      }
+      xterm.write(render.frame.type === 'snapshot' ? render.frame.screen : render.frame.data, () => { model.acknowledge(render.revision) })
+    }
+    const unsubscribeRender = typeof model.subscribeRender === 'function' ? model.subscribeRender(applyRender) : undefined
     return () => {
+      unsubscribeRender?.()
       inputElement?.removeEventListener('dsh-terminal-select-all', selectAll)
       ime.dispose()
       observer.disconnect()
