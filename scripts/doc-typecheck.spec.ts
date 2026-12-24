@@ -7,6 +7,7 @@ import { compileBlocks, extractBlocks } from './doc-typecheck.ts'
 import { removeFixtureSafely } from './test-fixture-cleanup.ts'
 import { resolveCompiler } from './typescript-compiler.ts'
 
+// Each compileBlocks call starts the TypeScript compiler, which can exceed the default timeout on a loaded machine.
 it('checks Client examples against their JSX project and rejects invalid props without mixing Host types', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-doc-faces-'))
   try {
@@ -54,4 +55,4 @@ it('checks Client examples against their JSX project and rejects invalid props w
   } finally {
     removeFixtureSafely(root)
   }
-})
+}, 60_000)

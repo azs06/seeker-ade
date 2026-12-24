@@ -221,7 +221,8 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
     await page.locator('.xterm-helper-textarea:visible').click()
     await page.keyboard.insertText('node -e "require(\'fs\').writeFileSync(\'before-chat-terminal.txt\',\'READY\')"')
     await page.keyboard.press('Enter')
-    await expect.poll(() => readFile(join(workspace, 'before-chat-terminal.txt'), 'utf8')).toBe('READY')
+    // The person's login shell runs the command only after its startup files, which can take seconds.
+    await expect.poll(() => readFile(join(workspace, 'before-chat-terminal.txt'), 'utf8'), { timeout: 30_000 }).toBe('READY')
     expect(sessionEvents).not.toContain('turn/start')
     expect(sessionEvents).not.toContain('user/message')
     await blankColumn.locator('[data-dockkit-tab][aria-selected="true"]').hover()

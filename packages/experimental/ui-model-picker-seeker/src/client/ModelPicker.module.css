@@ -130,7 +130,7 @@
   gap: 4px;
   padding: 6px 0;
   overflow: hidden auto;
-  border-right: 1px solid var(--dsw-alias-border-l1);
+  border-right: 0.5px solid var(--dsw-alias-border-l1);
 }
 
 .tab {
@@ -167,7 +167,7 @@
 }
 
 .reasoning {
-  border-left: 1px solid var(--dsw-alias-border-l1);
+  border-left: 0.5px solid var(--dsw-alias-border-l1);
 }
 
 .models .search,
@@ -179,8 +179,8 @@
   gap: 8px;
   height: 40px;
   padding: 0 12px;
-  border: 0 solid var(--dsw-alias-border-l1);
-  border-bottom-width: 1px;
+  border: none;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
   border-radius: 0;
   background: transparent;
 }
@@ -306,7 +306,7 @@
 .ultracode {
   flex: none;
   padding: 8px 12px;
-  border-top: 1px solid var(--dsw-alias-border-l1);
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
 }
 
 .ultracodeRow {
@@ -409,11 +409,11 @@
     padding: 4px 6px;
     overflow: auto hidden;
     border-right: 0;
-    border-bottom: 1px solid var(--dsw-alias-border-l1);
+    border-bottom: 0.5px solid var(--dsw-alias-border-l1);
   }
 
   .reasoning {
-    border-top: 1px solid var(--dsw-alias-border-l1);
+    border-top: 0.5px solid var(--dsw-alias-border-l1);
     border-left: 0;
   }
 
