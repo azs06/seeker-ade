@@ -425,13 +425,17 @@ class Hmr extends Service {
     const match = picomatch(ignored)
     const watchBaseDir = realpathSync(this.baseDir)
 
-    // Collect externals before opening the watcher so every post-ready change
-    // is observed by listeners that already have their classification state.
-    if (mainJob) {
-      this.externals = await loadDependencies(mainJob)
-    } else {
-      this.externals = new Set()
+    // Collect externals before opening the watcher when watching module roots;
+    // when `root` is empty, defer dependency traversal unless a change arrives.
+    this.externals = new Set()
+    let externalsLoaded = false
+    const ensureExternals = async (): Promise<void> => {
+      if (externalsLoaded) return
+      externalsLoaded = true
+      if (!mainJob) return
+      for (const url of await loadDependencies(mainJob)) this.externals.add(url)
     }
+    if (root.length > 0) await ensureExternals()
 
     this.watcher = watch(root, {
       ...this.config,
@@ -444,6 +448,7 @@ class Hmr extends Service {
     const dispatch = this.ctx.debounce(() => {
       void this.runExclusive(async () => {
         if (!await this.applicationReady) return
+        await ensureExternals()
         const batch = [...changed]
         changed.clear()
         const includes = new Set<Include>()

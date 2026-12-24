@@ -192,24 +192,33 @@ function canonicalPath(path: string): string {
   }
 }
 
-function prefixes(path: string): readonly string[] {
+function prefixes(path: string, canonicalOf: (value: string) => string = canonicalPath): readonly string[] {
   const configured = resolve(path) + sep
-  const canonical = canonicalPath(path) + sep
+  const canonical = canonicalOf(path) + sep
   return canonical === configured ? [configured] : [configured, canonical]
 }
 
 function compileResolution(resolution: RuntimeResolution): CompiledResolution {
+  const canonicalCache = new Map<string, string>()
+  const cachedCanonical = (path: string): string => {
+    let result = canonicalCache.get(path)
+    if (result === undefined) {
+      result = canonicalPath(path)
+      canonicalCache.set(path, result)
+    }
+    return result
+  }
   return {
-    entries: new Map(resolution.entries.map(entry => [entry.name, { ...entry, realDir: canonicalPath(entry.packageDir) }])),
+    entries: new Map(resolution.entries.map(entry => [entry.name, { ...entry, realDir: cachedCanonical(entry.packageDir) }])),
     bundlePlugins: new Map((resolution.bundlePlugins ?? []).map(plugin => [plugin.name, plugin.bundleDir])),
     profilesDir: resolution.profilesDir,
     profileDir: resolution.profileDir,
-    profilePaths: prefixes(resolution.profilesDir),
-    profile: resolution.profileDir === undefined ? [] : prefixes(resolution.profileDir),
+    profilePaths: prefixes(resolution.profilesDir, cachedCanonical),
+    profile: resolution.profileDir === undefined ? [] : prefixes(resolution.profileDir, cachedCanonical),
     installationPaths: [...new Set(resolution.entries
       .filter(entry => entry.scope === 'installation')
-      .flatMap(entry => prefixes(entry.packageDir)))],
-    linkedPaths: resolution.linkedRoots.flatMap(root => prefixes(root.realPath)),
+      .flatMap(entry => prefixes(entry.packageDir, cachedCanonical)))],
+    linkedPaths: resolution.linkedRoots.flatMap(root => prefixes(root.realPath, cachedCanonical)),
     localPackageNames: new Set(resolution.localPackageNames),
     esmRoutes: new Map(),
     cjsRoutes: new Map(),
