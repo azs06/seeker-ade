@@ -108,6 +108,32 @@ const NOT_A_CHECKOUT = /not a git repository|must be run in a work tree/i
  * @returns the checkout facts, shared Git directory, upstream, and remotes, or undefined when `directory` is not inside a checkout.
  * @throws when Git cannot run, fails, times out, or prints more than `maxOutputBytes`.
  */
+/**
+ * Resolve only the canonical top-level checkout directory containing `directory`.
+ * Uses one `git rev-parse --show-toplevel` call rather than a full checkout inspection.
+ * @param ctx - context that provides `fs`, `subprocess`, `sandbox`, and `sandboxPolicy`.
+ * @param config - executable and process limits.
+ * @param session - Session whose sandbox policy and execution world apply.
+ * @param directory - absolute directory to inspect.
+ * @param signal - cancellation of the command.
+ * @returns canonical checkout root, or undefined when `directory` is not inside a checkout.
+ */
+export async function inspectCheckoutRoot(
+  ctx: Context,
+  config: GitConfig,
+  session: Session,
+  directory: string,
+  signal: AbortSignal,
+): Promise<string | undefined> {
+  const git = gitIn(ctx, config, session, directory, signal)
+  const top = await git('rev-parse', ['rev-parse', '--show-toplevel'], [0, 128])
+  if (top.exitCode !== 0) {
+    if (NOT_A_CHECKOUT.test(top.stderr)) return undefined
+    throw new Error(`git rev-parse failed: ${firstLine(top.stderr)}`)
+  }
+  return ctx.fs.processPath(await ctx.fs.resolve(parseTopLevel(top.stdout), { cwd: directory, signal }))
+}
+
 export async function inspectCheckout(
   ctx: Context,
   config: GitConfig,
@@ -116,18 +142,30 @@ export async function inspectCheckout(
   signal: AbortSignal,
 ): Promise<Inspection | undefined> {
   const git = gitIn(ctx, config, session, directory, signal)
-  const top = await git('rev-parse', ['rev-parse', '--show-toplevel'], [0, 128])
-  if (top.exitCode !== 0) {
-    if (NOT_A_CHECKOUT.test(top.stderr)) return undefined
-    throw new Error(`git rev-parse failed: ${firstLine(top.stderr)}`)
+  const parsed = await git(
+    'rev-parse',
+    ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir', '--git-dir'],
+    [0, 128],
+  )
+  if (parsed.exitCode !== 0) {
+    if (NOT_A_CHECKOUT.test(parsed.stderr)) return undefined
+    throw new Error(`git rev-parse failed: ${firstLine(parsed.stderr)}`)
   }
+  const lines = parsed.stdout.replace(/\r?\n$/, '').split(/\r?\n/)
+  const [rawTop, rawCommonDir, rawGitDir] = lines
+  if (rawTop === undefined || rawCommonDir === undefined || rawGitDir === undefined) {
+    throw new Error('git rev-parse printed no directory')
+  }
+  const topPath = parseTopLevel(rawTop)
+  const commonPath = parseTopLevel(rawCommonDir)
+  const gitDirPath = parseTopLevel(rawGitDir)
   const [root, commonDir, gitDir, branch, commit, upstream, remotes] = await together(signal, (signal) => {
     const git = gitIn(ctx, config, session, directory, signal)
     const canonical = async (path: string): Promise<string> => ctx.fs.processPath(await ctx.fs.resolve(path, { cwd: directory, signal }))
     return [
-      canonical(parseTopLevel(top.stdout)),
-      git('common-dir', ['rev-parse', '--path-format=absolute', '--git-common-dir']).then<string>(output => canonical(parseTopLevel(output.stdout))),
-      git('git-dir', ['rev-parse', '--path-format=absolute', '--git-dir']).then<string>(output => canonical(parseTopLevel(output.stdout))),
+      canonical(topPath),
+      canonical(commonPath),
+      canonical(gitDirPath),
       currentBranch(git),
       headCommit(git),
       git('upstream', ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'], [0, 128]),

@@ -1072,7 +1072,12 @@ export function ChangesView({
   const current = expansion.source === expansionSource ? expansion : { source: expansionSource, texts: {}, open: {} }
   const latest = useRef(expansionSource)
   // Files whose new side was read ahead for highlighting in this comparison, each read at most once.
-  const contextReads = useRef<{ readonly source: typeof expansionSource; readonly paths: Set<string> }>({ source: null, paths: new Set() })
+  const contextReads = useRef<{
+    readonly source: typeof expansionSource
+    readonly paths: Set<string>
+    readonly queue: { readonly scope: ForgeLocalScope; readonly file: ForgeDiffFile }[]
+    active: number
+  }>({ source: null, paths: new Set(), queue: [], active: 0 })
   useLayoutEffect(() => { latest.current = expansionSource }, [expansionSource])
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set())
   // The line budget counts the files not marked viewed when the diff loads, so later marks leave it unchanged. A file stays
@@ -1201,15 +1206,34 @@ export function ChangesView({
   const readContext = (owner: ChangesData, file: ForgeDiffFile): void => {
     const path = file.path
     if (owner.kind !== 'local') return
-    if (contextReads.current.source !== expansionSource) contextReads.current = { source: expansionSource, paths: new Set() }
-    if (contextReads.current.paths.has(path)) return
-    contextReads.current.paths.add(path)
-    void localText(owner.scope, path).then((result) => {
-      const lines = result.ok ? textLines(result.value) : undefined
-      // A read that fails or no longer matches leaves the file as it is, and an expansion reads it again and says why.
-      if (lines === undefined || !matchesHunks(lines, file.hunks)) return
-      update(value => value.texts[path] !== undefined ? value : { ...value, texts: { ...value.texts, [path]: lines } })
-    })
+    if (contextReads.current.source !== expansionSource) {
+      contextReads.current = { source: expansionSource, paths: new Set(), queue: [], active: 0 }
+    }
+    const state = contextReads.current
+    if (state.paths.has(path)) return
+    state.paths.add(path)
+    const runNext = (): void => {
+      if (contextReads.current !== state) return
+      while (state.active < 4 && state.queue.length > 0) {
+        const next = state.queue.shift()
+        if (next === undefined) break
+        state.active++
+        void localText(next.scope, next.file.path).then((result) => {
+          if (contextReads.current !== state) return
+          const lines = result.ok ? textLines(result.value) : undefined
+          // A read that fails or no longer matches leaves the file as it is, and an expansion reads it again and says why.
+          if (lines === undefined || !matchesHunks(lines, next.file.hunks)) return
+          update(value => value.texts[next.file.path] !== undefined
+            ? value
+            : { ...value, texts: { ...value.texts, [next.file.path]: lines } })
+        }).finally(() => {
+          state.active--
+          runNext()
+        })
+      }
+    }
+    state.queue.push({ scope: owner.scope, file })
+    runNext()
   }
   const fileActions = (owner: ChangesData, file: ForgeDiffFile): DiffFileAction[] => {
     const list: DiffFileAction[] = [{ label: 'diff.copyPath', run: () => { copyPath(file.path) } }]

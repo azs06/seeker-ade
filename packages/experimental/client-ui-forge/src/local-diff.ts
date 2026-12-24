@@ -489,15 +489,17 @@ export async function localChanges(
   const git = gitIn(ctx, config, session, root, signal)
   const fork = await forkPoint(git, inspection, created)
   if (fork === null) return null
-  const overrides = await diffFilterOverrides(git)
-  const numstat = await git('numstat', [...DIFF, '--numstat', '-z', fork.commit, '--'], undefined, overrides)
   const listing = gitIn(ctx, { ...config, maxOutputBytes: config.maxDiffBytes }, session, root, signal)
-  const untracked = await untrackedFiles(ctx, config, listing, root, signal)
+  const [overrides, untracked] = await Promise.all([
+    diffFilterOverrides(git),
+    untrackedCounts(ctx, config, listing, root, signal),
+  ])
+  const numstat = await git('numstat', [...DIFF, '--numstat', '-z', fork.commit, '--'], undefined, overrides)
   return {
     base: fork.label,
     files: [
       ...parseNumstat(numstat.stdout),
-      ...untracked.files.map(file => ({ path: file.path, additions: file.additions, deletions: 0, binary: file.binary })),
+      ...untracked,
     ],
   }
 }
@@ -577,6 +579,54 @@ async function headOrEmptyTree(git: Git): Promise<string> {
 /** The object name of the empty tree. */
 async function emptyTree(git: Git): Promise<string> {
   return (await git('empty-tree', ['hash-object', '-t', 'tree', '--stdin'])).stdout.trim()
+}
+
+/** Count lines in decoded text matching {@link untrackedFile}'s line-count semantics without allocating hunks or hashing. */
+function countTextLines(text: string): number {
+  if (text.length === 0) return 0
+  let lines = 1
+  for (let index = 0; index < text.length; index++) {
+    if (text.charCodeAt(index) === 10) lines++
+  }
+  return text.charCodeAt(text.length - 1) === 10 ? lines - 1 : lines
+}
+
+/** Lightweight summary of untracked files for {@link localChanges}: skips hunk allocation and SHA-256 hashing. */
+async function untrackedCounts(
+  ctx: Context,
+  config: DiffConfig,
+  git: Git,
+  root: string,
+  signal: AbortSignal,
+): Promise<ForgeLocalChanges['files']> {
+  const listed = await bounded(git('untracked', ['ls-files', '--others', '--exclude-standard', '-z']))
+  const paths = listed.stdout.split('\0').filter(path => path.length > 0 && !path.endsWith('/')).slice(0, config.maxUntrackedFiles)
+  const results: (ForgeLocalChanges['files'][number] | undefined)[] = Array.from({ length: paths.length })
+  let cursor = 0
+  const concurrency = Math.min(8, paths.length)
+  await Promise.all(Array.from({ length: concurrency }, async () => {
+    while (cursor < paths.length) {
+      const index = cursor++
+      const path = paths[index]
+      if (path === undefined) continue
+      let content: Uint8Array
+      try {
+        content = await readFile(ctx, config, root, path, signal)
+      } catch (error) {
+        if (error instanceof DiffTooLarge) {
+          results[index] = { path, additions: 0, deletions: 0, binary: false }
+          continue
+        }
+        if (error instanceof FsError) continue
+        throw error
+      }
+      const text = decodeText(content)
+      results[index] = text === undefined
+        ? { path, additions: 0, deletions: 0, binary: true }
+        : { path, additions: countTextLines(text), deletions: 0, binary: false }
+    }
+  }))
+  return results.filter((entry): entry is ForgeLocalChanges['files'][number] => entry !== undefined)
 }
 
 /** Untracked files Git does not ignore, at most `maxUntrackedFiles`; a nested repository and a file gone since the listing are left out. */

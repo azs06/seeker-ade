@@ -623,25 +623,36 @@ export async function fileOperation(
       }
       if (info === null) throw fail('FS_NOT_FOUND', `cannot list "${display}": not found`)
       if (!info.isDirectory()) throw fail('FS_NOT_DIRECTORY', `cannot list "${display}": not a directory`)
-      let names: string[]
+      let dirents: Awaited<ReturnType<typeof fs.readdir>>
       try {
-        names = await fs.readdir(path, { encoding: 'utf8' })
+        dirents = await fs.readdir(path, { encoding: 'utf8', withFileTypes: true })
       } catch (error) {
         /* v8 ignore next -- needs a permission or kernel failure from readdir after a successful directory stat. */
         throw classify('list', display, error)
       }
+      const canonicalDir = await fs.realpath(path)
+      const sorted = dirents.sort((left, right) => left.name.localeCompare(right.name))
       const entries: FileOperationResults['list'] = []
       let units = 0
-      for (const name of names.sort((left, right) => left.localeCompare(right))) {
+      const batchSize = 16
+      for (let start = 0; start < sorted.length; start += batchSize) {
         checkAborted('list')
-        // A child that cannot be resolved or inspected fails the listing with its own resolution or metadata failure.
-        const { real } = await resolveTarget(path, name)
-        const child = await probe(real)
-        const entry = { name, display: displayPath(display, name), real, info: child === null ? null : describe(child) }
-        // The result carries each entry's name, display path and real path, plus its keys, type and version.
-        units += entry.name.length + entry.display.length + entry.real.length + 96
-        if (!fits(units)) throw tooLarge('list', display)
-        entries.push(entry)
+        const slice = sorted.slice(start, start + batchSize)
+        const resolved = await Promise.all(slice.map(async (dirent) => {
+          const name = dirent.name
+          // Non-symlink children inside a canonical directory need no per-child realpath call.
+          const real = dirent.isSymbolicLink()
+            ? (await resolveTarget(path, name)).real
+            : P.join(canonicalDir, name)
+          const child = await probe(real)
+          return { name, display: displayPath(display, name), real, info: child === null ? null : describe(child) }
+        }))
+        for (const entry of resolved) {
+          // The result carries each entry's name, display path and real path, plus its keys, type and version.
+          units += entry.name.length + entry.display.length + entry.real.length + 96
+          if (!fits(units)) throw tooLarge('list', display)
+          entries.push(entry)
+        }
       }
       checkAborted('list')
       return result('list', entries)
