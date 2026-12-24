@@ -597,4 +597,25 @@ describe('provides option', () => {
   ])('fails the build when %s', (_case, provides, message) => {
     expect(configure({ platform: 'web', immediately: true }, provides)).toThrow(`tsdown: ${PROVIDER}: provided id ${message}`)
   })
+
+  it('disambiguates duplicate dynamic chunk basenames inside the client.<name>.js pattern', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'dsh-client-dup-chunks-'))
+    onTestFinished(() => { rmSync(directory, { recursive: true, force: true }) })
+    mkdirSync(join(directory, 'lib/types/client/a'), { recursive: true })
+    mkdirSync(join(directory, 'lib/types/client/b'), { recursive: true })
+    writeFileSync(join(directory, 'package.json'), JSON.stringify({ name: PACKAGE, type: 'module' }))
+    writeFileSync(join(directory, 'lib/types/client/a/view.js'), 'export const tag = "a"\n')
+    writeFileSync(join(directory, 'lib/types/client/b/view.js'), 'export const tag = "b"\n')
+    writeFileSync(join(directory, 'lib/types/client/index.js'), [
+      'export const loadA = () => import("./a/view.js")',
+      'export const loadB = () => import("./b/view.js")',
+    ].join('\n') + '\n')
+    const config = clientBundle(directory, ['lib/types/index.js'])({ env: { DSH_BUILD_FACE: 'client' } })
+      .find(candidate => candidate.platform === 'browser')
+    if (config === undefined) throw new Error('client config missing')
+    const builds = await build({ ...config, cwd: directory, config: false, tsconfig: false, clean: false, exports: false, report: false, logLevel: 'silent' })
+    for (const bundle of builds) await bundle[Symbol.asyncDispose]()
+    const jsFiles = readdirSync(join(directory, 'lib')).filter(file => file.endsWith('.js')).sort()
+    expect(jsFiles).toEqual(['client.js', 'client.view-2.js', 'client.view.js'])
+  })
 })

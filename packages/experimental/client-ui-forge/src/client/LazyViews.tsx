@@ -1,4 +1,4 @@
-/** Defer Forge secondary views (Changes tab, Review page/detail/tab, and Plugin settings) until mounted. */
+/** Defer Forge secondary views (Changes tab, Review page/detail/chat, and Plugin settings) until mounted. */
 import { lazy, Suspense, type ComponentProps, type ReactNode } from 'react'
 
 const LoadedChangesTab = lazy(async () => ({ default: (await import('./ChangesTab.tsx')).ChangesTab }))
@@ -7,7 +7,6 @@ const LoadedWorktreeSettings = lazy(async () => ({ default: (await import('./Wor
 const LoadedReviewPage = lazy(async () => ({ default: (await import('./review-page/ReviewPage.tsx')).ReviewPage }))
 const LoadedReviewDetailPane = lazy(async () => ({ default: (await import('./review-page/ReviewDetailPane.tsx')).ReviewDetailPane }))
 const LoadedReviewConversation = lazy(async () => ({ default: (await import('./review-page/ReviewChat.tsx')).ReviewConversation }))
-const LoadedReviewTabBody = lazy(async () => ({ default: (await import('./ReviewTab.tsx')).ReviewTabBody }))
 
 /** Suspend while the package-local ChangesTab chunk arrives. */
 export function LazyChangesTab(props: ComponentProps<typeof import('./ChangesTab.tsx').ChangesTab>): ReactNode {
@@ -41,9 +40,4 @@ export function LazyReviewConversation(
   props: ComponentProps<typeof import('./review-page/ReviewChat.tsx').ReviewConversation>,
 ): ReactNode {
   return <Suspense fallback={null}><LoadedReviewConversation {...props} /></Suspense>
-}
-
-/** Suspend while the package-local ReviewTabBody chunk arrives. */
-export function LazyReviewTabBody(props: ComponentProps<typeof import('./ReviewTab.tsx').ReviewTabBody>): ReactNode {
-  return <Suspense fallback={null}><LoadedReviewTabBody {...props} /></Suspense>
 }

@@ -28,8 +28,8 @@ import type { ReviewChatFace } from './ReviewChat.tsx'
 import type { ReviewChangesFace, ReviewPageInjected } from './ReviewPage.tsx'
 import type { ForgeReviewDetailInjected } from './ReviewDetailPane.tsx'
 import { reviewDefinition, REVIEW_ID } from '../review-address.ts'
-import { ReviewTabTitle } from '../ReviewTab.tsx'
-import { LazyReviewConversation, LazyReviewDetailPane, LazyReviewPage, LazyReviewTabBody } from '../LazyViews.tsx'
+import { ReviewTabBody, ReviewTabTitle } from '../ReviewTab.tsx'
+import { LazyReviewConversation, LazyReviewDetailPane, LazyReviewPage } from '../LazyViews.tsx'
 import { createStreamSource, pageVisibility, type NoticeSource } from '../source.ts'
 import type { ChangeRequestEntry } from '../status.ts'
 import { ViewedFiles } from '../viewed-files.ts'
@@ -262,7 +262,7 @@ export function registerReviewPage(ctx: Context, deps: ReviewPageDeps): void {
     }, LazyReviewPage))
     yield ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
       name: 'sidebar.right.pane.tab', key: REVIEW_ID,
-    }, LazyReviewTabBody))
+    }, ReviewTabBody))
     yield ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
       name: 'sidebar.right.pane.tab.title', key: REVIEW_ID, locale: NS,
     }, ReviewTabTitle))
