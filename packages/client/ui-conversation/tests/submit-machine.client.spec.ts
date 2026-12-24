@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import type { CommandClaim } from '../src/client/contract/input.ts'
 import type { DraftAttachmentId, InputEffect, SubmitAttempt } from '../src/client/contract/input.ts'
 import { SubmitMachine } from '../src/client/input/machine.ts'
-import { scanTextRefs } from '../src/client/input/decorations.ts'
+import { findFirstTextRef, scanTextRefs } from '../src/client/input/decorations.ts'
 
 function attachmentId(id: string): DraftAttachmentId {
   return id as DraftAttachmentId
@@ -435,5 +435,17 @@ describe('decorations: scanTextRefs', () => {
   it('tokens never cross a newline; a token straight after one matches', () => {
     const out = scanTextRefs('a\n/goal', lexicon)
     expect(out).toEqual([{ start: 2, end: 7, trigger: '/' }])
+  })
+})
+
+describe('decorations: findFirstTextRef', () => {
+  const lexicon: ReadonlyMap<'/' | '@', readonly string[]> = new Map([['/', ['goal']], ['@', ['research', 'src']]])
+
+  it.each([
+    '', 'plain', '/goal then @research', '@research /goal', 'see @src/x/ then /goal', '/goal then @src/x/', '@src/x/',
+    '/goal/x @other @research', '@"some folder/ trailing',
+  ])('returns the first reference of %j', (draft) => {
+    expect(findFirstTextRef(draft, lexicon)).toEqual(scanTextRefs(draft, lexicon)[0])
+    expect(findFirstTextRef(draft, new Map())).toEqual(scanTextRefs(draft, new Map())[0])
   })
 })

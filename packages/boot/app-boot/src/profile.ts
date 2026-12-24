@@ -21,7 +21,7 @@
  * @module @deepseek-ai/dsh-app-boot/profile
  */
 
-import { createRequire } from 'node:module'
+import { createRequire, isBuiltin } from 'node:module'
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
@@ -398,8 +398,9 @@ function collectInstallationScopePackages(
     // dependencies, yet out-of-tree plugins import them directly.
     /* v8 ignore next -- a real app manifest always declares dependencies */
     for (const dep of deps) {
-      if (links.has(dep)) continue
-      // Node's resolve.paths depends only on the anchor's directory chain for non-builtin package names.
+      // Node loads its own module for a builtin name and reports no search paths for it.
+      if (links.has(dep) || isBuiltin(dep)) continue
+      // Every other name has the same search paths from one anchor.
       searchPaths ??= createRequire(next.anchor).resolve.paths(dep) ?? []
       let dir: string | undefined
       for (const searchPath of searchPaths) {

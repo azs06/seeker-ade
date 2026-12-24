@@ -33,27 +33,24 @@ export function apply(ctx: Context): void {
     type CatalogResult = Awaited<ReturnType<typeof scope.remote.models.catalog>>
     type Groups = Extract<CatalogResult, { readonly ok: true }>['value']['groups']
     let cached: Promise<Groups> | undefined
-    const canInvalidate = typeof scope.on === 'function'
-    if (canInvalidate) {
-      const invalidate = (): void => { cached = undefined }
-      scope.on('llm/adapters-updated' as never, invalidate)
-      scope.on('llm/models-updated' as never, invalidate)
-      scope.on('connection/reset' as never, invalidate)
-    }
+    const invalidate = (): void => { cached = undefined }
+    scope.effect(() => [
+      scope.remote.$on('llm/adapters-updated', invalidate),
+      scope.remote.$on('llm/models-updated', invalidate),
+    ], 'llm-acp: model catalog updates')
+    scope.on('connection/reset', invalidate)
     const loadGroups = (): Promise<Groups> => {
-      if (canInvalidate && cached !== undefined) return cached
+      if (cached !== undefined) return cached
       const request = scope.remote.models.catalog().then((catalog) => {
         if (!catalog.ok) {
           throw /* plain-error: the input menu contains and reports a failed source. */ new Error(`${catalog.error.code}: ${catalog.error.message}`)
         }
         return catalog.value.groups
       })
-      if (canInvalidate) {
-        cached = request
-        void request.catch(() => {
-          if (cached === request) cached = undefined
-        })
-      }
+      cached = request
+      void request.catch(() => {
+        if (cached === request) cached = undefined
+      })
       return request
     }
     scope.effect(() => scope.inputTriggers.registerSource(createAgentMentionSource(loadGroups)), 'llm-acp: @ agent source')

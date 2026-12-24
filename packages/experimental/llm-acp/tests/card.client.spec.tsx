@@ -152,12 +152,21 @@ describe('AgentToolCard', () => {
   it('registers the card and the agent names read from the model catalog', async () => {
     const register = vi.fn()
     const registerSource = vi.fn()
+    const groupsOf = (...ids: string[]) =>
+      ({ ok: true, value: { groups: ids.map(id => ({ id, name: id, models: [{ id: 'agent', name: id }] })) } })
     const catalog = vi.fn()
-      .mockResolvedValueOnce({ ok: true, value: { groups: [{ id: 'codex', name: 'Codex', models: [{ id: 'agent', name: 'Codex' }] }] } })
+      .mockResolvedValueOnce(groupsOf('codex'))
+      .mockResolvedValueOnce(groupsOf('codex', 'pi'))
+      .mockResolvedValueOnce(groupsOf('codex', 'pi', 'gemini'))
       .mockResolvedValueOnce({ ok: false, error: { code: 'gone', message: 'no host' } })
+      .mockResolvedValueOnce(groupsOf('codex'))
+    const local = new Map<string, () => void>()
+    const remote = new Map<string, () => void>()
     const slots = { inject: (_name: string, run: () => void) => { run() }, register }
     const scope = {
-      effect: (run: () => void) => { run() }, inputTriggers: { registerSource }, remote: { models: { catalog } }, slots,
+      effect: (run: () => void) => { run() }, inputTriggers: { registerSource }, slots,
+      remote: { models: { catalog }, $on: (event: string, listener: () => void) => { remote.set(event, listener) } },
+      on: (event: string, listener: () => void) => { local.set(event, listener) },
       locale: { resolveText: (text: string) => text },
     }
     apply({
@@ -168,7 +177,16 @@ describe('AgentToolCard', () => {
     const source = registerSource.mock.calls[0]?.[0] as InputTriggerSource
     const request = { query: '', signal: new AbortController().signal } as never
     expect(await source.candidates({} as never, request)).toHaveLength(1)
+    expect(await source.candidates({} as never, request)).toHaveLength(1)
+    expect(catalog).toHaveBeenCalledOnce()
+    remote.get('llm/adapters-updated')?.()
+    expect(await source.candidates({} as never, request)).toHaveLength(2)
+    remote.get('llm/models-updated')?.()
+    expect(await source.candidates({} as never, request)).toHaveLength(3)
+    local.get('connection/reset')?.()
     await expect(source.candidates({} as never, request)).rejects.toThrow('gone: no host')
+    // A failed read is not kept.
+    expect(await source.candidates({} as never, request)).toHaveLength(1)
     expect(inject).toEqual(['slots'])
     expect(register).toHaveBeenCalledWith({ name: 'tool.call.toolview', key: AGENT_TOOL, locale: 'conversation' }, AgentToolCard)
     expect(register.mock.calls.at(-1)?.[1]).toBe(ModelLabel)

@@ -77,6 +77,21 @@ function lexiconSet(names: readonly string[] | undefined): ReadonlySet<string> |
   return set
 }
 
+/** Yield the `/name` and `@name` tokens that a lexicon lists, in draft order. */
+function* namedTextRefs(draft: string, lexicon: ReadonlyMap<'/' | '@', readonly string[]>): Generator<TextRefRange, undefined> {
+  const slashSet = lexiconSet(lexicon.get('/'))
+  const mentionSet = lexiconSet(lexicon.get('@'))
+  if (slashSet === undefined && mentionSet === undefined) return
+  for (const m of draft.matchAll(TEXT_REF_RE)) {
+    const trigger = m[2] as '/' | '@'
+    const name = m[3] ?? ''
+    if (!(trigger === '/' ? slashSet : mentionSet)?.has(name)) continue
+    if (trigger === '/' && !SLASH_TOKEN_END_RE.test(draft.slice(m.index + m[0].length))) continue
+    const start = m.index + (m[1]?.length ?? 0)
+    yield { start, end: start + 1 + name.length, trigger }
+  }
+}
+
 /**
  * Find the earliest plain-text reference token without scanning or sorting the rest of `draft`.
  * Matches {@link scanTextRefs}`(draft, lexicon)[0]` in O(n) for repeated Lexical entity splits.
@@ -88,25 +103,7 @@ export function findFirstTextRef(
   draft: string, lexicon: ReadonlyMap<'/' | '@', readonly string[]>,
 ): TextRefRange | undefined {
   if (draft === '') return undefined
-  const slashSet = lexiconSet(lexicon.get('/'))
-  const mentionSet = lexiconSet(lexicon.get('@'))
-  let named: TextRefRange | undefined
-  if (slashSet !== undefined || mentionSet !== undefined) {
-    TEXT_REF_RE.lastIndex = 0
-    let m: RegExpExecArray | null
-    while ((m = TEXT_REF_RE.exec(draft)) !== null) {
-      const trigger = m[2] as '/' | '@'
-      const set = trigger === '/' ? slashSet : mentionSet
-      if (set === undefined) continue
-      const name = m[3] ?? ''
-      if (trigger === '/' && !SLASH_TOKEN_END_RE.test(draft.slice(m.index + m[0].length))) continue
-      if (set.has(name)) {
-        const start = m.index + (m[1]?.length ?? 0)
-        named = { start, end: start + 1 + name.length, trigger }
-        break
-      }
-    }
-  }
+  const named = namedTextRefs(draft, lexicon).next().value
   PATH_TOKEN_RE.lastIndex = 0
   let path: RegExpExecArray | null
   while ((path = PATH_TOKEN_RE.exec(draft)) !== null) {
@@ -135,24 +132,7 @@ export function scanTextRefs(
   draft: string, lexicon: ReadonlyMap<'/' | '@', readonly string[]>,
 ): TextRefRange[] {
   if (draft === '') return []
-  const slashSet = lexiconSet(lexicon.get('/'))
-  const mentionSet = lexiconSet(lexicon.get('@'))
-  const out: TextRefRange[] = []
-  if (slashSet !== undefined || mentionSet !== undefined) {
-    TEXT_REF_RE.lastIndex = 0
-    let m: RegExpExecArray | null
-    while ((m = TEXT_REF_RE.exec(draft)) !== null) {
-      const trigger = m[2] as '/' | '@'
-      const set = trigger === '/' ? slashSet : mentionSet
-      if (set === undefined) continue
-      const name = m[3] ?? ''
-      if (trigger === '/' && !SLASH_TOKEN_END_RE.test(draft.slice(m.index + m[0].length))) continue
-      if (set.has(name)) {
-        const start = m.index + (m[1]?.length ?? 0)
-        out.push({ start, end: start + 1 + name.length, trigger })
-      }
-    }
-  }
+  const out = [...namedTextRefs(draft, lexicon)]
   PATH_TOKEN_RE.lastIndex = 0
   let path: RegExpExecArray | null
   while ((path = PATH_TOKEN_RE.exec(draft)) !== null) {

@@ -1724,7 +1724,7 @@ export class ForgePanelController extends TypertRemoteService {
     let shared = this.inFlightRoots.get(key)
     if (shared === undefined) {
       const lookup = (async (): Promise<string> => {
-        const root = await inspectCheckoutRoot(this.home, this.config, session, directory, new AbortController().signal)
+        const root = await inspectCheckoutRoot(this.home, this.config, session, directory, this.hostStreams.signal)
         if (root === undefined) {
           throw new RemoteError('forgePanel/not-a-checkout', 'The Session\'s directory is not inside a Git checkout', {})
         }

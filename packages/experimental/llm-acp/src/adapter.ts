@@ -3,10 +3,8 @@
  * Harness Session and route, one remote turn at a time per Session.
  * @module @deepseek-ai/dsh-llm-acp/adapter
  */
-import { readFileSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import type { ContentBlock as AcpContentBlock, McpServer, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -24,6 +22,7 @@ import type {} from '@deepseek-ai/dsh-working-directory'
 import type { RemotePlan, RemoteToolCall } from './activity.ts'
 import { AGENT_MODEL, AGENT_TOOL, field } from './card.ts'
 import { AgentCatalog, modelSettings, type AgentOffer } from './catalog.ts'
+import { readCatalogCache, writeCatalogCache } from './catalog-cache.ts'
 import { AcpConnection, type AcpConnectionSpec } from './connection.ts'
 import type { AgentRoute, Config } from './index.ts'
 import { configuredModelName, effortChoices, explicitChoices, ULTRACODE_OFF, ULTRACODE_ON, withUltracode, type AgentChoice } from './options.ts'
@@ -95,32 +94,9 @@ interface Remote {
   remembers: boolean
 }
 
-/** Max age of persisted ACP catalog entries before background discovery refreshes them. */
-const CATALOG_CACHE_TTL_MS = 24 * 60 * 60 * 1000
-const CATALOG_CACHE_VERSION = 1
-
-interface CachedOfferEntry {
-  readonly signature: string
-  readonly updatedAt: number
-  readonly options: AgentOffer['options']
-  readonly models: readonly [string, AgentOffer['models'] extends ReadonlyMap<string, infer V> ? V : never][]
-  readonly configured: AgentOffer['configured']
-  readonly images: boolean
-  readonly commands: AgentOffer['commands']
-}
-
-interface CatalogCacheFile {
-  readonly version: number
-  readonly entries: Record<string, CachedOfferEntry>
-}
-
-function routeSignature(route: AgentRoute): string {
-  return JSON.stringify([route.command, route.args])
-}
-
 function readCatalogCachePath(ctx: Context): string | undefined {
-  const profile = ctx.get('profileContext' as never) as { readonly home?: unknown } | undefined
-  return typeof profile?.home === 'string' && profile.home !== '' ? join(profile.home, 'cache', 'llm-acp-catalog.json') : undefined
+  const profile = ctx.get('profileContext') as { readonly home: string } | undefined
+  return profile === undefined ? undefined : join(profile.home, 'cache', 'llm-acp-catalog.json')
 }
 
 /** Adapter serving every configured agent route. */
@@ -175,65 +151,17 @@ export class AcpAgentAdapter extends LlmAdapter {
         for (const listener of this.offerListeners) listener(provider)
       },
     })
-    this.hydrateCatalog()
-  }
-
-  private hydrateCatalog(): void {
     if (this.catalogCachePath === undefined) return
-    let parsed: CatalogCacheFile | undefined
-    try {
-      parsed = JSON.parse(readFileSync(this.catalogCachePath, 'utf8')) as CatalogCacheFile
-    } catch (_missingOrCorruptCache) {
-      // Missing or invalid cache falls back to normal discovery.
-      return
-    }
-    if (parsed?.version !== CATALOG_CACHE_VERSION || typeof parsed.entries !== 'object' || parsed.entries === null) return
-    const now = Date.now()
-    for (const [provider, route] of this.routes) {
-      const entry = parsed.entries[provider]
-      if (entry === undefined || entry.signature !== routeSignature(route)) continue
-      if (typeof entry.updatedAt !== 'number' || now - entry.updatedAt > CATALOG_CACHE_TTL_MS) continue
-      if (!Array.isArray(entry.models) || !Array.isArray(entry.commands)) continue
-      this.catalog.seed(provider, {
-        options: entry.options,
-        models: new Map(entry.models),
-        configured: entry.configured,
-        images: entry.images,
-        commands: entry.commands,
-      })
-    }
+    for (const [provider, offer] of readCatalogCache(this.catalogCachePath, this.routes)) this.catalog.seed(provider, offer)
   }
 
+  /** Store the known offers after earlier writes; a failed write only costs the next process its first listing. */
   private persistCatalog(): void {
-    const cachePath = this.catalogCachePath
-    if (cachePath === undefined) return
-    const entries: Record<string, CachedOfferEntry> = {}
-    const now = Date.now()
-    for (const [provider, route] of this.routes) {
-      const offer = this.catalog.get(provider)
-      if (offer === undefined) continue
-      entries[provider] = {
-        signature: routeSignature(route),
-        updatedAt: now,
-        options: offer.options,
-        models: [...offer.models],
-        configured: offer.configured,
-        images: offer.images,
-        commands: offer.commands,
-      }
-    }
-    const payload = JSON.stringify({ version: CATALOG_CACHE_VERSION, entries })
-    const writeCache = async (): Promise<void> => {
-      await mkdir(dirname(cachePath), { recursive: true })
-      await writeFile(cachePath, payload, 'utf8')
-    }
-    this.catalogPersistQueue = this.catalogPersistQueue.then(async () => {
-      try {
-        await writeCache()
-      } catch (_cacheWriteFailed) {
-        // Cache persistence is best-effort and never blocks model discovery.
-      }
-    })
+    const path = this.catalogCachePath
+    if (path === undefined) return
+    this.catalogPersistQueue = this.catalogPersistQueue
+      .then(() => writeCatalogCache(path, this.routes, provider => this.catalog.get(provider)))
+      .catch((error: unknown) => { this.ctx.logger.info('llm-acp: the model list was not stored: %o', error) })
   }
 
   private trackDisposal(task: Promise<void>): void {
@@ -294,7 +222,7 @@ export class AcpAgentAdapter extends LlmAdapter {
    * agent reports what this model accepts only once it is in use, and the turn then leaves out the rest.
    */
   override async prepareCall(provider: string, model: string, signal?: AbortSignal): Promise<PreparedAdapterCall> {
-    await this.settleCatalog(provider, signal)
+    if (this.catalog.get(provider) === undefined) await this.settleCatalog(provider, signal)
     const call = await super.prepareCall(provider, model, signal)
     const known = [...this.catalog.get(provider)?.models.values() ?? []].flatMap(settings => explicitChoices(settings.effort))
     if (known.length === 0) return call
@@ -666,7 +594,6 @@ export class AcpAgentAdapter extends LlmAdapter {
 
   /** Wait for a running listing without starting one the caller cannot cancel out of. */
   private async settleCatalog(provider: string, signal?: AbortSignal): Promise<void> {
-    if (this.catalog.get(provider) !== undefined) return
     const discovery = this.catalog.discover(provider)
     if (signal === undefined) return discovery
     signal.throwIfAborted()

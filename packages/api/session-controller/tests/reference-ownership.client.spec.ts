@@ -68,6 +68,34 @@ describe('Client reference sources', () => {
     stop()
   })
 
+  it('notifies a subscriber whose source was read before the last other subscriber left', async ({ mock, start }) => {
+    const b = await bench(mock, start)
+    const stopFirst = b.svc.retainInfo(ID).subscribe(vi.fn())
+    const source = b.svc.retainInfo(ID)
+    stopFirst()
+    const listener = vi.fn()
+    const stop = source.subscribe(listener)
+    const reference = b.svc.retain(ID, { source: viewSource })
+    expect(source.getSnapshot().referenceCount).toBe(1)
+    expect(listener).toHaveBeenCalledOnce()
+    reference.release()
+    stop()
+  })
+
+  it('joins a stale source to the observer that replaced it', async ({ mock, start }) => {
+    const b = await bench(mock, start)
+    const stale = b.svc.retainInfo(ID)
+    stale.subscribe(vi.fn())()
+    const current = b.svc.retainInfo(ID)
+    expect(current).not.toBe(stale)
+    const listeners = [vi.fn(), vi.fn()]
+    const stops = [stale.subscribe(listeners[0]!), current.subscribe(listeners[1]!)]
+    const reference = b.svc.retain(ID, { source: viewSource })
+    for (const listener of listeners) expect(listener).toHaveBeenCalledOnce()
+    reference.release()
+    for (const stop of stops) stop()
+  })
+
   it('shares initial opening while exposing independent source contributions before the await', async ({ mock, start }) => {
     const b = await bench(mock, start)
     const opening = Promise.withResolvers<Awaited<HistoryAnswer>>()

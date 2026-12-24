@@ -58,6 +58,8 @@ export function modelSettings(offer: AgentOffer | undefined, model: string): Mod
 /** Offers keyed by provider. */
 export class AgentCatalog {
   private readonly offers = new Map<string, AgentOffer>()
+  /** Providers whose offer comes from an earlier process and is not confirmed yet. */
+  private readonly seeded = new Set<string>()
   private readonly discoveries = new Map<string, { readonly known: Promise<void>; readonly finished: Promise<void> }>()
   private readonly lifetime = new AbortController()
 
@@ -74,12 +76,14 @@ export class AgentCatalog {
   }
 
   /**
-   * Hydrate a previously cached offer without emitting change notifications.
-   * @param provider - configured route.
-   * @param offer - cached offer loaded from disk.
+   * Show an offer from an earlier process until a session of this process
+   * confirms or replaces it; a failed listing removes it.
+   * @param provider - configured route without a known offer.
+   * @param offer - stored offer.
    */
   seed(provider: string, offer: AgentOffer): void {
-    if (!this.offers.has(provider)) this.offers.set(provider, offer)
+    this.offers.set(provider, offer)
+    this.seeded.add(provider)
   }
 
   /**
@@ -97,6 +101,7 @@ export class AgentCatalog {
     const models = new Map(previous?.models).set(options.model?.current ?? AGENT_MODEL, settings)
     const offer: AgentOffer = { options, models, configured, images: connection.images, commands }
     this.offers.set(provider, offer)
+    this.seeded.delete(provider)
     const modelsChanged = previous === undefined || selectable(previous) !== selectable(offer)
     const commandsChanged = previous === undefined || JSON.stringify(previous.commands) !== JSON.stringify(commands)
     if (modelsChanged) this.options.onChange(provider)
@@ -108,17 +113,22 @@ export class AgentCatalog {
 
   /**
    * List one agent's offer in the background, once per process unless a
-   * session already supplied it.
+   * session already supplied it. A seeded offer is listed again.
    * @param provider - configured route.
    * @returns resolves once the models are known or the listing failed; never rejects.
    */
   discover(provider: string): Promise<void> {
-    if (!this.options.enabled || this.offers.has(provider) || this.lifetime.signal.aborted) return Promise.resolve()
+    const learned = this.offers.has(provider) && !this.seeded.has(provider)
+    if (!this.options.enabled || learned || this.lifetime.signal.aborted) return Promise.resolve()
     const running = this.discoveries.get(provider)
     if (running !== undefined) return running.known
     const known = Promise.withResolvers<void>()
     const finished = this.list(provider, known.resolve).catch((error: unknown) => {
-      if (!this.lifetime.signal.aborted) this.options.onFailure(provider, error)
+      if (this.lifetime.signal.aborted) return
+      this.options.onFailure(provider, error)
+      if (!this.seeded.delete(provider)) return
+      this.offers.delete(provider)
+      this.options.onChange(provider)
     }).finally(known.resolve)
     this.discoveries.set(provider, { known: known.promise, finished })
     return known.promise

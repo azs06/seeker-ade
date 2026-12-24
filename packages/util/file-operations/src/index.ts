@@ -623,7 +623,7 @@ export async function fileOperation(
       }
       if (info === null) throw fail('FS_NOT_FOUND', `cannot list "${display}": not found`)
       if (!info.isDirectory()) throw fail('FS_NOT_DIRECTORY', `cannot list "${display}": not a directory`)
-      let dirents: Dirent<string>[]
+      let dirents: Dirent[]
       try {
         dirents = await fs.readdir(path, { encoding: 'utf8', withFileTypes: true })
       } catch (error) {

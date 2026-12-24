@@ -216,6 +216,13 @@ describe('binding bundle plugins', () => {
     expect(Object.isFrozen(resolution.bundlePluginWarnings)).toBe(true)
   })
 
+  it('collects the dependencies declared after one named like a Node builtin', async () => {
+    const w = world()
+    pkg(w.baseDir, '@deepseek-ai/dsh-base', 1, { dependencies: { events: '*', storage: '*' } })
+    const resolution = await w.compute([])
+    expect(rowDir(resolution, w.tree, 'storage')).toBe(w.installedStorage)
+  })
+
   it('binds nothing without a profile, without layers, and from the rows of the profile patch file', async () => {
     const w = world()
     const withoutProfile = await createRuntimeResolution({ installAnchor: w.installAnchor, home: w.root })

@@ -435,7 +435,7 @@ export const InputBar = memo(function InputBar({
     : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
   const interruptible = running && steeringAvailable && sending
   const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
-  const plainMessageDraft = !empty && input?.phase === 'plain' && !(input?.draftStartsSlash ?? false)
+  const plainMessageDraft = !empty && input?.phase === 'plain' && !input.draftStartsSlash
   const primaryLabel = primaryStops
     ? t('input.stop')
     : sending

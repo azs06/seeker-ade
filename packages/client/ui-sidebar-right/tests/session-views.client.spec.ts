@@ -112,3 +112,19 @@ it('reports opening failure and releases Views even when committed roots are sti
   unmount()
   expect(release).toHaveBeenCalledOnce()
 })
+
+it('keeps every background View with a retained body however many Sessions are visited', async () => {
+  const r = await SlotTestRuntime.create()
+  runtimes.push(r)
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f'] as SessionId[]
+  for (const id of ids) await r.sessions.add({ id })
+  const views = new SidebarSessionViews(r.sessions)
+  owners.push(views)
+  for (const id of ids) {
+    views.select(id)
+    const view = views.source.getSnapshot().find(candidate => candidate.sessionId === id)!
+    await view.reference.ready
+    view.retainTab(TAB, new AbortController().signal)
+  }
+  expect(views.source.getSnapshot().map(view => view.sessionId)).toEqual(ids)
+})

@@ -334,28 +334,34 @@ export class ClientSessions implements ISessions {
   }
 
   retainInfo(id: SessionId): ObservableSnapshot<SessionRetainInfo> {
-    let observer = this.retainObservers.get(id)
-    if (observer === undefined) {
-      const listeners = new Set<() => void>()
-      observer = {
-        listeners,
-        published: this.retentionSnapshot(id),
-        source: {
-          getSnapshot: () => this.retentionSnapshot(id),
-          subscribe: (listener) => {
-            listeners.add(listener)
-            return () => {
-              listeners.delete(listener)
-              if (listeners.size === 0 && !this.scopes.has(id) && this.retainObservers.get(id) === observer) {
-                this.retainObservers.delete(id)
-              }
+    const existing = this.retainObservers.get(id)
+    if (existing !== undefined) return existing.source
+    const created: RetentionObserver = {
+      listeners: new Set(),
+      published: this.retentionSnapshot(id),
+      source: {
+        getSnapshot: () => this.retentionSnapshot(id),
+        subscribe: (listener) => {
+          // The last unsubscribe can drop this observer after a caller read the source and before it subscribes.
+          let observer = this.retainObservers.get(id)
+          if (observer === undefined) {
+            observer = created
+            observer.published = this.retentionSnapshot(id)
+            this.retainObservers.set(id, observer)
+          }
+          const { listeners } = observer
+          listeners.add(listener)
+          return () => {
+            listeners.delete(listener)
+            if (listeners.size === 0 && !this.scopes.has(id) && this.retainObservers.get(id) === observer) {
+              this.retainObservers.delete(id)
             }
-          },
+          }
         },
-      }
-      this.retainObservers.set(id, observer)
+      },
     }
-    return observer.source
+    this.retainObservers.set(id, created)
+    return created.source
   }
 
   /**

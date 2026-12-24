@@ -547,6 +547,23 @@ describe('forgePanel local changes', () => {
     await expect(opened.ctx.forgePanel.localText(opened.session, { kind: 'unstaged' }, 'tracked.txt', signal)).resolves.toBe('initial\nmore\n')
   })
 
+  it('cancels the shared checkout lookup of a file read when the panel is disposed', async () => {
+    const { repo } = await project()
+    const opened = await open(repo)
+    const lookups: AbortSignal[] = []
+    const { fs } = opened.ctx
+    const resolve = fs.resolve.bind(fs)
+    vi.spyOn(fs, 'resolve').mockImplementation((path, options) => {
+      if (options?.signal !== undefined && options.signal !== signal) lookups.push(options.signal)
+      return resolve(path, options)
+    })
+    await opened.ctx.forgePanel.localText(opened.session, { kind: 'unstaged' }, 'tracked.txt', signal)
+    expect(lookups.length).toBeGreaterThan(0)
+    expect(lookups.some(lookup => lookup.aborted)).toBe(false)
+    await opened.ctx.fiber.dispose()
+    expect(lookups.every(lookup => lookup.aborted)).toBe(true)
+  })
+
   it('writes the checkout of a read-only Session, reports a stale write by code, and measures the branch scope again', async () => {
     const { repo } = await project()
     await withDefaultBranch(repo)

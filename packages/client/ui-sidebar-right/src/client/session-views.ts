@@ -13,9 +13,6 @@ export interface SidebarSessionViewSnapshot {
   readonly retainTab: SidebarSessionView['retainTab']
 }
 
-/** Maximum background views kept mounted simultaneously when tabs request retention. */
-const MAX_BACKGROUND_RETAINED_VIEWS = 3
-
 /** Selects and retires views; the Sidebar plugin's injected dependencies own global teardown. */
 export class SidebarSessionViews {
   /** Selected and retained View targets observed by the root renderer. */
@@ -28,40 +25,21 @@ export class SidebarSessionViews {
   constructor(private readonly sessions: ISessions) {}
 
   /**
-   * Change the foreground Session while preserving bounded recently visited background Views.
+   * Change the foreground Session while preserving retained background Views.
    * @param sessionId - main selection, or absence.
    */
   select(sessionId: SessionId | undefined): void {
     if (this.closed || this.selected === sessionId) return
     this.selected = sessionId
-    if (sessionId !== undefined) {
-      const existing = this.views.get(sessionId)
-      if (existing !== undefined) {
-        // Refresh insertion order for LRU eviction of retained background views.
-        this.views.delete(sessionId)
-        this.views.set(sessionId, existing)
-      } else {
-        const view = new SidebarSessionView(sessionId, this.sessions, (disposed) => {
-          this.viewsByReference.delete(disposed.reference)
-        }, (released) => { this.prune(released) })
-        this.views.set(sessionId, view)
-        this.viewsByReference.set(view.reference, view)
-      }
+    if (sessionId !== undefined && !this.views.has(sessionId)) {
+      const view = new SidebarSessionView(sessionId, this.sessions, (disposed) => {
+        this.viewsByReference.delete(disposed.reference)
+      }, (released) => { this.prune(released) })
+      this.views.set(sessionId, view)
+      this.viewsByReference.set(view.reference, view)
     }
-    for (const view of [...this.views.values()]) this.prune(view)
-    this.evictOverflowBackgroundViews()
+    for (const view of this.views.values()) this.prune(view)
     this.publish()
-  }
-
-  private evictOverflowBackgroundViews(): void {
-    const background = [...this.views.values()].filter(view => view.sessionId !== this.selected && view.hasRetainedTabs)
-    const overflow = background.length - MAX_BACKGROUND_RETAINED_VIEWS
-    if (overflow <= 0) return
-    for (const view of background.slice(0, overflow)) {
-      this.views.delete(view.sessionId)
-      this.publish()
-      view.retire()
-    }
   }
 
   /**
