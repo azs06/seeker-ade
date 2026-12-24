@@ -14,6 +14,18 @@ function NoConversationWidthControls() {
   return null
 }
 
+/** Isolates the dock's `useInput` subscription so typing does not re-render ConversationContent. */
+function ComposerDock({
+  useInput, session, renderSlot,
+}: Pick<ConversationContentProps, 'useInput' | 'renderSlot'> & {
+  session: ReturnType<ConversationContentProps['useSession']>
+}) {
+  const inputState = useInput(s => s)
+  const zone: InputZone | undefined =
+    session === undefined || inputState === undefined ? undefined : { session, input: inputState }
+  return zone === undefined ? null : renderSlot('conversation.input.dock', zone)
+}
+
 /**
  * Render the shared Conversation body and its occurrence-selected local Components.
  * @param props - Factory input, standard Session sources, and Conversation seats.
@@ -31,7 +43,6 @@ export function ConversationContent(props: ConversationContentProps) {
   const [body, setBody] = useState<HTMLDivElement | null>(null)
   const pendingInteraction = useSessionStatus(snapshot =>
     sessionId === undefined ? undefined : snapshot.get(sessionId)?.pendingInteraction)
-  const inputState = useInput(s => s)
   const cwd = useSessions(s => sessionId === undefined ? undefined : s.byId[sessionId]?.cwd)
   const workspaces = useWorkspaces(s => s)
   // A plugin this package cannot import (ui-model-selection) says this session cannot
@@ -107,9 +118,6 @@ export function ConversationContent(props: ConversationContentProps) {
       setPendingWorkspaceId(undefined)
     }
   }, [pendingWorkspaceId, sessionWorkspace?.workspaceId, workspaces.phase, pendingWorkspace])
-
-  const zone: InputZone | undefined =
-    session === undefined || inputState === undefined ? undefined : { session, input: inputState }
 
   // The chip is a selector; label resolution walks the flow top-down:
   //   1. a just-picked workspace (pending) → its title;
@@ -196,7 +204,7 @@ export function ConversationContent(props: ConversationContentProps) {
     <div className={clsx(css.composerStack, hero && css.composerHero)}>
       {hero && <HeroShell t={t} renderSlot={renderSlot} headline={props.headline} standalone={props.variant !== 'embedded'} />}
       {hero && heroWorkspaceRow}
-      {zone !== undefined && renderSlot('conversation.input.dock', zone)}
+      <ComposerDock useInput={useInput} session={session} renderSlot={renderSlot} />
       {inputBar}
     </div>
   )

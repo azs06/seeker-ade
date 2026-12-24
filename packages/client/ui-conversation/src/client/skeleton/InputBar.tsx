@@ -43,7 +43,55 @@ import { ContextMeter } from './ContextMeter.tsx'
 import { observeControlRow } from './control-row-layout.ts'
 import css from './InputBar.module.css'
 
+import type { InputState } from '../input/facade.ts'
+
 export type InputBarProps = ComposerBarProps<keyof typeof inputBarChildren>
+
+interface InputBarSlice {
+  readonly phase: InputState['phase']
+  readonly hasDraft: boolean
+  readonly draftBlank: boolean
+  readonly draftStartsSlash: boolean
+  readonly attachmentIds: InputState['attachmentIds']
+  readonly queueLength: number
+  readonly claimActive: boolean
+  readonly rawHint: string | null
+  readonly claimName: string
+}
+
+function selectInputBarSlice(state: InputState): InputBarSlice {
+  const claimActive = (state.phase === 'claimed' || state.phase === 'submitting')
+    && state.claim !== undefined && state.draft.startsWith(state.claim.token)
+  const rawHint = claimActive && state.claim.hint !== undefined
+    && state.draft.slice(state.claim.token.length).trim() === ''
+    ? state.claim.hint
+    : null
+  return {
+    phase: state.phase,
+    hasDraft: state.draft !== '',
+    draftBlank: state.draft.trim() === '',
+    draftStartsSlash: state.draft.trimStart().startsWith('/'),
+    attachmentIds: state.attachmentIds,
+    queueLength: state.queue.length,
+    claimActive,
+    rawHint,
+    claimName: state.claim?.name ?? '',
+  }
+}
+
+function sameInputBarSlice(left: InputBarSlice | undefined, right: InputBarSlice | undefined): boolean {
+  if (left === right) return true
+  if (left === undefined || right === undefined) return false
+  return left.phase === right.phase
+    && left.hasDraft === right.hasDraft
+    && left.draftBlank === right.draftBlank
+    && left.draftStartsSlash === right.draftStartsSlash
+    && left.attachmentIds === right.attachmentIds
+    && left.queueLength === right.queueLength
+    && left.claimActive === right.claimActive
+    && left.rawHint === right.rawHint
+    && left.claimName === right.claimName
+}
 
 export const InputBar = memo(function InputBar({
   useSession, useInput, inputActions, keyboard, addFiles, removeAttachment, resolveDraftAttachments,
@@ -55,7 +103,7 @@ export const InputBar = memo(function InputBar({
   workspacePickerOpen = false, onRequestWorkspace,
   placeholder, accessory,
 }: InputBarProps) {
-  const input = useInput(s => s)
+  const input = useInput(selectInputBarSlice, sameInputBarSlice)
   const notice = useNotices(s => s)
   const busyEnter = useBusyEnter(s => s)
   const stopKeys = useStopShortcut(keys => keys)
@@ -92,13 +140,13 @@ export const InputBar = memo(function InputBar({
   // Session-maybe: the machine faces are absent together while no session is
   // current; the bar renders the same DOM inert instead of a parallel tree.
   const live = input !== undefined && keyboard !== undefined && inputActions !== undefined
-  const draft = input?.draft ?? ''
+  const hasDraft = input?.hasDraft ?? false
   const editor = keyboard?.editor ?? null
   const attachments = useMemo(
     () => input === undefined || resolveDraftAttachments === undefined ? [] : resolveDraftAttachments(input.attachmentIds),
     [resolveDraftAttachments, input?.attachmentIds],
   )
-  const empty = draft.trim() === '' && attachments.length === 0
+  const empty = (input?.draftBlank ?? true) && attachments.length === 0
   const uploads = useFileUploads(snapshot => snapshot)
   // Send waits for every picked file and every uploading image: uploading and
   // failed drafts both hold the gate (a failed upload is retried or removed,
@@ -175,7 +223,7 @@ export const InputBar = memo(function InputBar({
   const editable = live && !locked && !machineBusy
   const steeringAvailable = subagent === null || subagent.address.mode === 'continuable'
   const canSteerQueue = !locked && !machineBusy && !commandMenuOpen && empty && running && steeringAvailable
-    && input.queue.length > 0
+    && input.queueLength > 0
 
   useEffect(() => {
     if (input === undefined || inputActions === undefined) return
@@ -228,9 +276,9 @@ export const InputBar = memo(function InputBar({
   // not focus: send-clear, failed-send restore, and first-character transitions
   // must not steal focus from another control the user moved to.
   useEffect(() => {
-    if (locked || draft === '') return
+    if (locked || !hasDraft) return
     revealSelection()
-  }, [draft !== ''])
+  }, [hasDraft])
 
   // Wheel chaining on the draft scrollport, one lifetime (it is never
   // unmounted — the inert state renders the same element disabled). While the
@@ -378,14 +426,14 @@ export const InputBar = memo(function InputBar({
   // the click cannot or does not perform; every other state keeps plain Send.
   const primaryStops = running && steeringAvailable && !sending && (empty || blocked !== undefined)
   const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
-    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
+    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queueLength === 0
     && input.phase === 'plain' && retry !== undefined
   // Disabled native buttons may omit mouseleave; their tooltip must close from state.
   const primaryDisabled = primaryStops ? stopAction === undefined
     : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
   const interruptible = running && steeringAvailable && sending
   const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
-  const plainMessageDraft = !empty && input?.phase === 'plain' && !draft.trimStart().startsWith('/')
+  const plainMessageDraft = !empty && input?.phase === 'plain' && !(input?.draftStartsSlash ?? false)
   const primaryLabel = primaryStops
     ? t('input.stop')
     : sending
@@ -412,15 +460,11 @@ export const InputBar = memo(function InputBar({
   // Claim ghost hint: rendered by CSS as generated content after the last
   // paragraph while the claim's args are blank (a hint implies a single-line
   // token draft). The translated per-command hint wins over the claim's own.
-  const claimActive = (input?.phase === 'claimed' || input?.phase === 'submitting')
-    && input.claim !== undefined && draft.startsWith(input.claim.token)
-  const rawHint = claimActive && input.claim.hint !== undefined
-    && draft.slice(input.claim.token.length).trim() === ''
-    ? input.claim.hint
-    : null
+  const claimActive = input?.claimActive ?? false
+  const rawHint = input?.rawHint ?? null
   const hint = ((): string | null => {
     if (rawHint === null) return null
-    const commandName = input?.claim?.name ?? ''
+    const commandName = input?.claimName ?? ''
     const hintKey = `hint.${commandName === 'goal' && hasGoal ? 'goal.active' : commandName}`
     // Dynamic lookup by claimed command name: unknown commands miss the
     // dictionary and keep the machine's own hint, so the call is wide.
@@ -504,7 +548,7 @@ export const InputBar = memo(function InputBar({
           workspacePickerOpen={workspacePickerOpen}
           onWorkspaceKeyDown={onWorkspaceKeyDown}
           hint={hint}
-          showPlaceholder={draft === '' && attachments.length === 0 && !claimActive}
+          showPlaceholder={!hasDraft && attachments.length === 0 && !claimActive}
         />
         <div ref={rowRef} className={css.row}>
           <div className={css.tools} hidden={activity}>
