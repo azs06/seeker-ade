@@ -143,16 +143,7 @@ function TerminalScreen({ state, model, visible, label, theme }: {
     }
     const observer = new ResizeObserver(measure)
     observer.observe(node)
-    const applyRender = (render: NonNullable<TerminalViewState['render']>): void => {
-      if (render.revision <= lastRevision.current) return
-      lastRevision.current = render.revision
-      if (render.frame.type === 'snapshot') {
-        xterm.reset()
-        xterm.resize(render.frame.info.cols, render.frame.info.rows)
-      }
-      xterm.write(render.frame.type === 'snapshot' ? render.frame.screen : render.frame.data, () => { model.acknowledge(render.revision) })
-    }
-    const unsubscribeRender = typeof model.subscribeRender === 'function' ? model.subscribeRender(applyRender) : undefined
+    const unsubscribeRender = typeof model.subscribeRender === 'function' ? model.subscribeRender((render) => { applyRender(xterm, model, lastRevision, render) }) : undefined
     return () => {
       unsubscribeRender?.()
       inputElement?.removeEventListener('dsh-terminal-select-all', selectAll)
@@ -186,15 +177,7 @@ function TerminalScreen({ state, model, visible, label, theme }: {
   }, [fontFamily, fontSize, model])
 
   useLayoutEffect(() => {
-    const xterm = terminal.current!
-    const render = state.render
-    if (render === undefined || render.revision <= lastRevision.current) return
-    lastRevision.current = render.revision
-    if (render.frame.type === 'snapshot') {
-      xterm.reset()
-      xterm.resize(render.frame.info.cols, render.frame.info.rows)
-    }
-    xterm.write(render.frame.type === 'snapshot' ? render.frame.screen : render.frame.data, () => { model.acknowledge(render.revision) })
+    if (state.render !== undefined) applyRender(terminal.current!, model, lastRevision, state.render)
   }, [state.render, model])
 
   useLayoutEffect(() => {
@@ -217,6 +200,19 @@ const TERMINAL_FONT_STACK = 'ui-monospace, SFMono-Regular, Menlo, Consolas, mono
 
 function terminalFontFamily(list: string): string {
   return list === '' ? TERMINAL_FONT_STACK : `${list}, ${TERMINAL_FONT_STACK}`
+}
+
+/** Write one render the emulator has not shown yet; a render arrives both by subscription and through the view state. */
+function applyRender(
+  xterm: Terminal, model: TerminalView, lastRevision: { current: number }, { revision, frame }: NonNullable<TerminalViewState['render']>,
+): void {
+  if (revision <= lastRevision.current) return
+  lastRevision.current = revision
+  if (frame.type === 'snapshot') {
+    xterm.reset()
+    xterm.resize(frame.info.cols, frame.info.rows)
+  }
+  xterm.write(frame.type === 'snapshot' ? frame.screen : frame.data, () => { model.acknowledge(revision) })
 }
 
 function fitScreen(xterm: Terminal, fit: FitAddon, state: TerminalViewState, model: TerminalView): void {

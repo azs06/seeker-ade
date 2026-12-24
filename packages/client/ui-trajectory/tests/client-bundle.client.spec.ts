@@ -19,6 +19,8 @@ const PLUGIN_ID = '@deepseek-ai/dsh-client-ui-trajectory'
 
 interface Handoff {
   id: string
+  /** File name of a package-local chunk; the entry registration has none. */
+  chunk?: string
   factory: (require: (spec: string) => unknown) => Record<string, unknown>
   meta?(): {
     stylesheets?: Readonly<Record<string, {
@@ -28,11 +30,11 @@ interface Handoff {
 }
 type Win = { __ModuleLoader__?: { load(h: Handoff): void } }
 
-function readBundle(): string | undefined {
+function readBundle(file: string): string | undefined {
   try {
     // import.meta.url is http-scheme in the jsdom pool; vitest runs from the
     // repo root, so resolve the artifact repo-relatively instead.
-    return readFileSync(resolve('packages/client/ui-trajectory/lib/client.js'), 'utf8')
+    return readFileSync(resolve('packages/client/ui-trajectory/lib', file), 'utf8')
   } catch {
     return undefined
   }
@@ -44,16 +46,20 @@ afterEach(() => {
 })
 
 describe('tsdown client artifact', () => {
-  const code = readBundle()
+  const code = readBundle('client.js')
+  /** The lazily loaded view, which owns the package's stylesheets. */
+  const viewCode = readBundle('client.TrajectoryView.js')
 
   async function loadArtifact() {
-    let handoff: Handoff | undefined
-    ;(window as Win).__ModuleLoader__ = { load: (h) => { handoff = h } }
+    const handoffs: Handoff[] = []
+    ;(window as Win).__ModuleLoader__ = { load: (h) => { handoffs.push(h) } }
     // The implied-eval ban targets accidental string execution, not this
     // deliberate built-bundle fixture running in the window scope.
     // oxlint-disable-next-line typescript/no-implied-eval, typescript/no-unsafe-call
     new Function(code!)()
-    expect(handoff).toBeDefined()
+    // Chunks the entry requires precede it in the same file.
+    const entry = handoffs.at(-1)
+    if (entry === undefined || entry.chunk !== undefined) throw new Error('client.js did not end with its entry registration')
     const modules = new Map<string, unknown>([
       ['react', await import('react')],
       ['react/jsx-runtime', await import('react/jsx-runtime')],
@@ -63,11 +69,15 @@ describe('tsdown client artifact', () => {
       ['@deepseek-ai/dsh-client-ui-conversation/client', await import('@deepseek-ai/dsh-client-ui-conversation/client')],
       ['@deepseek-ai/dsh-client-ui-primitives/client', await import('@deepseek-ai/dsh-client-ui-primitives/client')],
     ])
-    const exports = handoff!.factory((spec) => {
-      if (!modules.has(spec)) throw new Error(`unexpected require: ${spec}`)
-      return modules.get(spec)
-    })
-    return { handoff: handoff!, exports }
+    const require = (spec: string): unknown => {
+      if (modules.has(spec)) return modules.get(spec)
+      const chunk = handoffs.find(handoff => handoff.chunk !== undefined && `./${handoff.chunk}` === spec)
+      if (chunk === undefined) throw new Error(`unexpected require: ${spec}`)
+      const loaded = chunk.factory(require)
+      modules.set(spec, loaded)
+      return loaded
+    }
+    return { handoff: entry, exports: entry.factory(require), handoffs, require }
   }
 
   it.skipIf(code === undefined)('hands off with the manifest id and a DI-require factory', async () => {
@@ -115,12 +125,16 @@ describe('tsdown client artifact', () => {
     expect(views.entries()).toEqual([])
   })
 
-  it.skipIf(code === undefined)('provides stylesheet text through metadata without injecting it during factory execution', async () => {
+  it.skipIf(code === undefined || viewCode === undefined)('provides stylesheet text through metadata without injecting it during factory execution', async () => {
     const before = [...document.querySelectorAll('style')]
-    const { handoff } = await loadArtifact()
+    const { handoffs, require } = await loadArtifact()
+    // oxlint-disable-next-line typescript/no-implied-eval, typescript/no-unsafe-call
+    new Function(viewCode!)()
+    const view = handoffs.at(-1)
+    expect(view?.chunk).toBe('client.TrajectoryView.js')
+    expect(view!.factory(require)).toBeTypeOf('object')
     expect([...document.querySelectorAll('style')]).toEqual(before)
-    expect(typeof handoff.meta).toBe('function')
-    const stylesheets = handoff.meta!().stylesheets
+    const stylesheets = view!.meta?.().stylesheets
     expect(stylesheets).toBeDefined()
     const resources = Object.entries(stylesheets!)
     expect(resources.length).toBeGreaterThan(0)
