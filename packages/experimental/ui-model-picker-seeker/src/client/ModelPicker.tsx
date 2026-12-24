@@ -4,7 +4,7 @@
  * search field keeps the keyboard while arrows move through the models.
  */
 import {
-  useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
+  memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
   type ChangeEvent, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode,
 } from 'react'
 import clsx from 'clsx'
@@ -20,7 +20,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-responsive/client'
 import { agentLogo } from './agent-logos.tsx'
 import type { Favorites } from './favorites.ts'
 import type { NS } from './locales.ts'
-import { agentLetters, effortMenu, listRows, modelKey, type ModelRow } from './rows.ts'
+import { agentLetters, createRowCatalog, effortMenu, modelKey, selectRows, type ModelRow } from './rows.ts'
 import css from './ModelPicker.module.css'
 
 /** Business access injected by the plugin. */
@@ -84,16 +84,23 @@ function UltracodeSwitch({ selection, effort, checked, submit, description }: {
   )
 }
 
+const EMPTY_ROWS: { readonly rows: readonly ModelRow[]; readonly shortened: boolean } = { rows: [], shortened: false }
+
 /**
  * Render the trigger and, while open, the picker.
  * @param props - composer seat props, model selection access, and copy.
  * @returns the picker, or nothing when the Session cannot select a model.
  */
-export function ModelPicker({
+export const ModelPicker = memo(function ModelPicker({
   locked, available, directory, favorites, load, select, resolveText, shared, t, useMobile, useDocumentPortal,
 }: ModelPickerInjected & Pick<PropsRuntime<'conversation.input.model'>, 'locked' | 'useMobile' | 'useDocumentPortal'> & PropsLocale<typeof NS>): ReactNode {
-  const state = useSyncExternalStore(fn => directory.subscribe(fn), () => directory.getSnapshot())
-  const starred = useSyncExternalStore(fn => favorites.subscribe(fn), () => favorites.getSnapshot())
+  const subscribeDirectory = useCallback((fn: () => void) => directory.subscribe(fn), [directory])
+  const getDirectorySnapshot = useCallback(() => directory.getSnapshot(), [directory])
+  const subscribeFavorites = useCallback((fn: () => void) => favorites.subscribe(fn), [favorites])
+  const getFavoritesSnapshot = useCallback(() => favorites.getSnapshot(), [favorites])
+  const state = useSyncExternalStore(subscribeDirectory, getDirectorySnapshot)
+  const starred = useSyncExternalStore(subscribeFavorites, getFavoritesSnapshot)
+  const starredSet = useMemo(() => new Set(starred), [starred])
   const mobile = useMobile()
   const Portal = useDocumentPortal()
   const [open, setOpen] = useState(false)
@@ -139,9 +146,12 @@ export function ModelPicker({
   const tab: Tab = chosenTab ?? { agent: currentAgent?.id ?? groups[0]?.id ?? '' }
   const tabAgent = tab === 'favorites' ? undefined : tab.agent
   const searching = query.trim() !== ''
+  const rowCatalog = useMemo(() => createRowCatalog(groups), [groups])
   const { rows, shortened } = useMemo(
-    () => listRows(groups, { agent: tabAgent, query, favorites: starred, current: currentKey, expanded }),
-    [groups, tabAgent, query, starred, currentKey, expanded],
+    () => open
+      ? selectRows(rowCatalog, { agent: tabAgent, query, favorites: starred, current: currentKey, expanded }, starredSet)
+      : EMPTY_ROWS,
+    [open, rowCatalog, tabAgent, query, starred, starredSet, currentKey, expanded],
   )
   const wanted = highlighted ?? (searching ? undefined : currentKey)
   const active = Math.max(0, rows.findIndex(row => row.key === wanted))
@@ -297,7 +307,7 @@ export function ModelPicker({
   const renderRow = (row: ModelRow, index: number): ReactNode => {
     const { model, agent, key } = row
     const checked = key === currentKey
-    const favorite = starred.includes(key)
+    const favorite = starredSet.has(key)
     const submitting = pending?.provider === agent.id && pending.model === model.id && !checked
     return (
       <div key={key} className={css.row} data-active={index === active ? '' : undefined} onMouseMove={() => {
@@ -424,4 +434,4 @@ export function ModelPicker({
       )}
     </div>
   )
-}
+})

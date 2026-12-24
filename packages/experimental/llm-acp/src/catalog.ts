@@ -29,8 +29,10 @@ export interface AgentCatalogOptions {
   readonly open: (provider: string, signal: AbortSignal, onChange: () => void) => Promise<AcpConnection>
   /** Report a listing that failed; the route keeps its default entry. */
   readonly onFailure: (provider: string, error: unknown) => void
-  /** Called after an agent's models, efforts, image support, or commands changed. */
+  /** Called after an agent's models, efforts, or image support changed (or commands when `onCommandsChange` is omitted). */
   readonly onChange: (provider: string) => void
+  /** Called when an agent's slash commands changed without affecting selectable models. */
+  readonly onCommandsChange?: (provider: string) => void
 }
 
 /** The fields selectors show; choices a person made in one session are left out. */
@@ -72,6 +74,15 @@ export class AgentCatalog {
   }
 
   /**
+   * Hydrate a previously cached offer without emitting change notifications.
+   * @param provider - configured route.
+   * @param offer - cached offer loaded from disk.
+   */
+  seed(provider: string, offer: AgentOffer): void {
+    if (!this.offers.has(provider)) this.offers.set(provider, offer)
+  }
+
+  /**
    * Remember what one open session offers.
    * @param provider - the session's route.
    * @param connection - open remote session.
@@ -86,8 +97,13 @@ export class AgentCatalog {
     const models = new Map(previous?.models).set(options.model?.current ?? AGENT_MODEL, settings)
     const offer: AgentOffer = { options, models, configured, images: connection.images, commands }
     this.offers.set(provider, offer)
-    if (previous === undefined || selectable(previous) !== selectable(offer)
-      || JSON.stringify(previous.commands) !== JSON.stringify(commands)) this.options.onChange(provider)
+    const modelsChanged = previous === undefined || selectable(previous) !== selectable(offer)
+    const commandsChanged = previous === undefined || JSON.stringify(previous.commands) !== JSON.stringify(commands)
+    if (modelsChanged) this.options.onChange(provider)
+    if (commandsChanged) {
+      if (this.options.onCommandsChange !== undefined) this.options.onCommandsChange(provider)
+      else if (!modelsChanged) this.options.onChange(provider)
+    }
   }
 
   /**

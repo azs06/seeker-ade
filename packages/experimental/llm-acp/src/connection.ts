@@ -181,11 +181,19 @@ export class AcpConnection {
     exited.catch(() => { /* observed by every protocol race */ })
 
     // The handlers read `holder.connection`, assigned before any prompt can run.
-    const holder: { connection?: AcpConnection; early: SessionUpdate[] } = { early: [] }
+    // Retain only the latest state updates during `openSession` so `session/load`
+    // history replay does not buffer past messages and diffs in memory.
+    const holder: { connection?: AcpConnection; early: Map<string, SessionUpdate> } = { early: new Map() }
     const app = createAcpClientApp({ name: 'deepseek-harness-llm-acp' })
       .onNotification(methods.client.session.update, ({ params }) => {
-        if (holder.connection === undefined) holder.early.push(params.update)
-        else holder.connection.receive(params.update)
+        if (holder.connection === undefined) {
+          const kind = params.update.sessionUpdate
+          if (kind === 'available_commands_update' || kind === 'config_option_update' || kind === 'current_mode_update') {
+            holder.early.set(kind, params.update)
+          }
+        } else {
+          holder.connection.receive(params.update)
+        }
         return Promise.resolve()
       })
       .onRequest(methods.client.session.requestPermission, ({ params }) => {
@@ -206,7 +214,8 @@ export class AcpConnection {
       const session = await Promise.race([openSession(agent, spec), exited, aborted.promise])
       const connection = new AcpConnection(child, agent, session, exited, spec)
       // Only settings and commands matter here: a restored session replays its old messages first.
-      for (const update of holder.early.splice(0)) connection.receive(update)
+      for (const update of holder.early.values()) connection.receive(update)
+      holder.early.clear()
       holder.connection = connection
       return connection
     } catch (error: unknown) {

@@ -185,10 +185,12 @@ export default class NetworkAccess extends TypertRemoteService {
    * belong to its host.
    */
   private authorize(request: WebAuthRequest, policy: WebAuthPolicy): WebAdmission | undefined {
+    const openViews = ROUTES.map(route => this.routes[route].view).filter(view => view.state === 'open')
+    if (openViews.length === 0) return undefined
     const headers = request.headers instanceof Headers ? Object.fromEntries(request.headers) : request.headers
-    const served = ROUTES.map(route => this.routes[route].view)
-      .find(view => view.state === 'open' && new URL(view.url).host === String(headers.host).toLowerCase())
-    if (served?.state !== 'open') return undefined
+    const requestHost = String(headers.host).toLowerCase()
+    const served = openViews.find(view => new URL(view.url).host === requestHost)
+    if (served === undefined) return undefined
     const { origin, ...rest } = headers
     if (origin !== undefined && origin !== new URL(served.url).origin) return { kind: 'deny', status: 403 }
     const local = new URL(this.ctx.webServer.getOrigin())

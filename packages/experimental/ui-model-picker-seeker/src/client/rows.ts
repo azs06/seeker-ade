@@ -43,6 +43,65 @@ export function modelKey(agent: string, model: string): string {
   return JSON.stringify([agent, model])
 }
 
+/** Pre-indexed model rows reusable across search keystrokes and tab switches. */
+export interface RowCatalog {
+  readonly all: readonly ModelRow[]
+  readonly byAgent: ReadonlyMap<string, readonly ModelRow[]>
+  readonly search: (query: string) => readonly ModelRow[]
+}
+
+/**
+ * Flatten and index catalog groups once so search keystrokes reuse the search index.
+ * @param groups - agents in catalog order.
+ * @returns pre-indexed row lookup and search helper.
+ */
+export function createRowCatalog(groups: readonly AgentGroup[]): RowCatalog {
+  const all: ModelRow[] = []
+  const byAgent = new Map<string, ModelRow[]>()
+  for (const group of groups) {
+    const groupRows: ModelRow[] = []
+    for (const model of group.models) {
+      const row: ModelRow = { key: modelKey(group.id, model.id), agent: group, model }
+      all.push(row)
+      groupRows.push(row)
+    }
+    byAgent.set(group.id, groupRows)
+  }
+  let index: TextSearchIndex<ModelRow> | undefined
+  return {
+    all,
+    byAgent,
+    search: (query: string) => {
+      index ??= new TextSearchIndex(all, row => ({
+        fuzzy: [row.model.name, row.model.id], substring: [row.agent.name, row.model.description],
+      }))
+      return index.search(query)
+    },
+  }
+}
+
+/**
+ * Filter a pre-indexed {@link RowCatalog} for the active tab, search query, and favorites.
+ * @param catalog - pre-indexed row catalog.
+ * @param request - selected agent, search text, and favorites.
+ * @param favoriteSet - optional precomputed set of favorite keys for O(1) membership checks.
+ * @returns the rows, and whether the list was shortened. The model in use is never left out.
+ */
+export function selectRows(
+  catalog: RowCatalog, request: RowRequest, favoriteSet?: ReadonlySet<string>,
+): { readonly rows: readonly ModelRow[]; readonly shortened: boolean } {
+  const { agent, query, favorites, current, expanded } = request
+  if (query.trim() !== '') return { rows: catalog.search(query), shortened: false }
+  if (agent === undefined) {
+    const allowed = favoriteSet ?? new Set(favorites)
+    return { rows: catalog.all.filter(row => allowed.has(row.key)), shortened: false }
+  }
+  const rows = catalog.byAgent.get(agent) ?? []
+  // Hiding a single row would take as much room as showing it.
+  const shortened = !expanded && rows.length > SHORT_LIST + 1 && rows.findIndex(row => row.key === current) < SHORT_LIST
+  return { rows: shortened ? rows.slice(0, SHORT_LIST) : rows, shortened }
+}
+
 /**
  * List the models to show.
  * @param groups - agents in catalog order.
@@ -52,19 +111,7 @@ export function modelKey(agent: string, model: string): string {
 export function listRows(
   groups: readonly AgentGroup[], request: RowRequest,
 ): { readonly rows: readonly ModelRow[]; readonly shortened: boolean } {
-  const { agent, query, favorites, current, expanded } = request
-  const all = groups.flatMap(group => group.models.map((model): ModelRow => ({ key: modelKey(group.id, model.id), agent: group, model })))
-  if (query.trim() !== '') {
-    const index = new TextSearchIndex(all, row => ({
-      fuzzy: [row.model.name, row.model.id], substring: [row.agent.name, row.model.description],
-    }))
-    return { rows: index.search(query), shortened: false }
-  }
-  if (agent === undefined) return { rows: all.filter(row => favorites.includes(row.key)), shortened: false }
-  const rows = all.filter(row => row.agent.id === agent)
-  // Hiding a single row would take as much room as showing it.
-  const shortened = !expanded && rows.length > SHORT_LIST + 1 && rows.findIndex(row => row.key === current) < SHORT_LIST
-  return { rows: shortened ? rows.slice(0, SHORT_LIST) : rows, shortened }
+  return selectRows(createRowCatalog(groups), request)
 }
 
 /**

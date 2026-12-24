@@ -63,7 +63,7 @@ export function agentTool(adapter: Pick<AcpAgentAdapter, 'liveCall'>): ToolDefin
         exec.signal.throwIfAborted()
         if (failure === 'failed') throw new HarnessError(text || 'The agent reported that this call failed.', 'AGENT_TOOL_FAILED')
         if (failure === 'stopped') throw new HarnessError('The agent stopped before this call finished.', 'AGENT_TOOL_STOPPED')
-        return JSON.parse(JSON.stringify({ text, outcome })) as { text: string }
+        return { text, outcome }
       } finally {
         exec.signal.removeEventListener('abort', onAbort)
       }

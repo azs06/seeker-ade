@@ -19,6 +19,8 @@ export interface TeamOptions {
   readonly maxAnswerChars: number
   /** Read the configured agents, waiting for unfinished model listings until the signal aborts. */
   readonly roster: (signal: AbortSignal) => Promise<readonly RosterAgent[]>
+  /** Optional non-blocking snapshot of agents and models known right now. */
+  readonly snapshotRoster?: () => readonly RosterAgent[]
   /**
    * Start a teammate's agent process.
    * @param teammate - agent and model to start.
@@ -73,7 +75,20 @@ export class AgentTeam {
   async ask(names: readonly string[], task: string, mayEdit: boolean, signal: AbortSignal): Promise<TeamReport> {
     const work = this.work.signal
     const limit = AbortSignal.any([signal, work, AbortSignal.timeout(this.options.waitMs)])
-    const roster = await this.options.roster(limit)
+    let roster: readonly RosterAgent[] | undefined
+    if (this.options.snapshotRoster !== undefined) {
+      const snapshot = this.options.snapshotRoster()
+      const allResolved = names.every((name) => {
+        const match = findTeammate(snapshot, name)
+        if (match === undefined) return false
+        if (match.model === undefined) return true
+        const matchIndex = snapshot.findIndex(agent => agent.provider === match.provider)
+        // Only accept a model match without waiting if no earlier-configured agent is still undiscovered.
+        return snapshot.slice(0, matchIndex).every(agent => agent.models !== undefined)
+      })
+      if (allResolved) roster = snapshot
+    }
+    roster ??= await this.options.roster(limit)
     signal.throwIfAborted()
     work.throwIfAborted()
     const asked = new Map<string, Teammate>()

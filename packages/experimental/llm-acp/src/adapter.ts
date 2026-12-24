@@ -3,7 +3,10 @@
  * Harness Session and route, one remote turn at a time per Session.
  * @module @deepseek-ai/dsh-llm-acp/adapter
  */
+import { readFileSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import type { ContentBlock as AcpContentBlock, McpServer, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -92,6 +95,34 @@ interface Remote {
   remembers: boolean
 }
 
+/** Max age of persisted ACP catalog entries before background discovery refreshes them. */
+const CATALOG_CACHE_TTL_MS = 24 * 60 * 60 * 1000
+const CATALOG_CACHE_VERSION = 1
+
+interface CachedOfferEntry {
+  readonly signature: string
+  readonly updatedAt: number
+  readonly options: AgentOffer['options']
+  readonly models: readonly [string, AgentOffer['models'] extends ReadonlyMap<string, infer V> ? V : never][]
+  readonly configured: AgentOffer['configured']
+  readonly images: boolean
+  readonly commands: AgentOffer['commands']
+}
+
+interface CatalogCacheFile {
+  readonly version: number
+  readonly entries: Record<string, CachedOfferEntry>
+}
+
+function routeSignature(route: AgentRoute): string {
+  return JSON.stringify([route.command, route.args])
+}
+
+function readCatalogCachePath(ctx: Context): string | undefined {
+  const profile = ctx.get('profileContext' as never) as { readonly home?: unknown } | undefined
+  return typeof profile?.home === 'string' && profile.home !== '' ? join(profile.home, 'cache', 'llm-acp-catalog.json') : undefined
+}
+
 /** Adapter serving every configured agent route. */
 export class AcpAgentAdapter extends LlmAdapter {
   private readonly routes: ReadonlyMap<string, AgentRoute>
@@ -104,6 +135,9 @@ export class AcpAgentAdapter extends LlmAdapter {
   private readonly teams = new Map<ConnectionKey, AgentTeam>()
   private readonly teamServer = new TeamServer()
   private readonly offerListeners = new Set<(provider: string) => void>()
+  private readonly pendingDisposals = new Set<Promise<void>>()
+  private readonly catalogCachePath: string | undefined
+  private catalogPersistQueue: Promise<void> = Promise.resolve()
   private readonly catalog: AgentCatalog
   /** Called when a route's models or efforts change. */
   onCatalogChange: (() => void) | undefined
@@ -115,6 +149,7 @@ export class AcpAgentAdapter extends LlmAdapter {
   constructor(private readonly ctx: Context, private readonly config: Config) {
     super()
     this.routes = new Map(config.agents.map(route => [route.provider, route]))
+    this.catalogCachePath = config.discoverModels ? readCatalogCachePath(ctx) : undefined
     this.catalog = new AgentCatalog({
       enabled: config.discoverModels,
       timeoutMs: config.discoveryTimeoutMs,
@@ -131,10 +166,79 @@ export class AcpAgentAdapter extends LlmAdapter {
         this.ctx.logger.info('llm-acp: %s did not list its models, so only its default model is offered: %o', this.route(provider).name, error)
       },
       onChange: (provider) => {
+        this.persistCatalog()
         this.onCatalogChange?.()
         for (const listener of this.offerListeners) listener(provider)
       },
+      onCommandsChange: (provider) => {
+        this.persistCatalog()
+        for (const listener of this.offerListeners) listener(provider)
+      },
     })
+    this.hydrateCatalog()
+  }
+
+  private hydrateCatalog(): void {
+    if (this.catalogCachePath === undefined) return
+    let parsed: CatalogCacheFile | undefined
+    try {
+      parsed = JSON.parse(readFileSync(this.catalogCachePath, 'utf8')) as CatalogCacheFile
+    } catch (_missingOrCorruptCache) {
+      // Missing or invalid cache falls back to normal discovery.
+      return
+    }
+    if (parsed?.version !== CATALOG_CACHE_VERSION || typeof parsed.entries !== 'object' || parsed.entries === null) return
+    const now = Date.now()
+    for (const [provider, route] of this.routes) {
+      const entry = parsed.entries[provider]
+      if (entry === undefined || entry.signature !== routeSignature(route)) continue
+      if (typeof entry.updatedAt !== 'number' || now - entry.updatedAt > CATALOG_CACHE_TTL_MS) continue
+      if (!Array.isArray(entry.models) || !Array.isArray(entry.commands)) continue
+      this.catalog.seed(provider, {
+        options: entry.options,
+        models: new Map(entry.models),
+        configured: entry.configured,
+        images: entry.images,
+        commands: entry.commands,
+      })
+    }
+  }
+
+  private persistCatalog(): void {
+    const cachePath = this.catalogCachePath
+    if (cachePath === undefined) return
+    const entries: Record<string, CachedOfferEntry> = {}
+    const now = Date.now()
+    for (const [provider, route] of this.routes) {
+      const offer = this.catalog.get(provider)
+      if (offer === undefined) continue
+      entries[provider] = {
+        signature: routeSignature(route),
+        updatedAt: now,
+        options: offer.options,
+        models: [...offer.models],
+        configured: offer.configured,
+        images: offer.images,
+        commands: offer.commands,
+      }
+    }
+    const payload = JSON.stringify({ version: CATALOG_CACHE_VERSION, entries })
+    const writeCache = async (): Promise<void> => {
+      await mkdir(dirname(cachePath), { recursive: true })
+      await writeFile(cachePath, payload, 'utf8')
+    }
+    this.catalogPersistQueue = this.catalogPersistQueue.then(async () => {
+      try {
+        await writeCache()
+      } catch (_cacheWriteFailed) {
+        // Cache persistence is best-effort and never blocks model discovery.
+      }
+    })
+  }
+
+  private trackDisposal(task: Promise<void>): void {
+    this.pendingDisposals.add(task)
+    void task.finally(() => { this.pendingDisposals.delete(task) })
   }
 
   override providerInfo(provider: string): LlmProviderInfo {
@@ -294,12 +398,13 @@ export class AcpAgentAdapter extends LlmAdapter {
     if (existing !== undefined) {
       if (existing.cwd === cwd) return existing
       this.remotes.delete(key)
-      await this.release([existing])
+      // Detach disposal of the previous cwd's process so the new cwd opens without waiting on EOF grace.
+      this.trackDisposal(this.release([existing]))
     }
     const stored = replayFacts(messages, route.provider)
     const resume = stored?.session === agent.id && stored.cwd === cwd ? stored.remoteSession : undefined
     // A teammate works in the directory it started in, so a moved Session starts new ones.
-    await this.closeTeam(key)
+    this.trackDisposal(this.closeTeam(key))
     const toolServer = await this.teamTools(route, agent, cwd)
     signal.throwIfAborted()
     const connection = AcpConnection.open({
@@ -326,14 +431,18 @@ export class AcpAgentAdapter extends LlmAdapter {
   /** Offer the Session's agent the team tools. */
   private async teamTools(route: AgentRoute, agent: Agent, cwd: string): Promise<McpServer | undefined> {
     if (!this.config.teamwork) return undefined
-    const known = async ({ provider, name }: AgentRoute, signal: AbortSignal): Promise<RosterAgent> => {
-      // An unfinished listing leaves the agent reachable by its own name.
-      await Promise.allSettled([this.settleCatalog(provider, signal)])
+    const snapshotOf = ({ provider, name }: AgentRoute): RosterAgent => {
       const offer = this.catalog.get(provider)
       const models = offer?.options.model
       const current = offer?.configured.model ?? models?.current
       return { provider, name, ...models === undefined || current === undefined ? {} : { models: { ...models, current } } }
     }
+    const known = async (item: AgentRoute, signal: AbortSignal): Promise<RosterAgent> => {
+      // An unfinished listing leaves the agent reachable by its own name.
+      await Promise.allSettled([this.settleCatalog(item.provider, signal)])
+      return snapshotOf(item)
+    }
+    const snapshotRoster = (): RosterAgent[] => [...this.routes.values()].map(snapshotOf)
     const roster = (signal: AbortSignal): Promise<RosterAgent[]> =>
       Promise.all([...this.routes.values()].map(item => known(item, signal)))
     const team = new AgentTeam({
@@ -341,6 +450,7 @@ export class AcpAgentAdapter extends LlmAdapter {
       waitMs: this.config.teamWaitMs,
       maxAnswerChars: this.config.maxToolOutputChars,
       roster,
+      snapshotRoster,
       open: (teammate, mayEdit, signal) => this.openTeammate(teammate, mayEdit, agent, cwd, signal),
       note: (label, activity) => { this.turns.get(agent.id)?.turn.note(label, activity) },
     })
@@ -518,7 +628,14 @@ export class AcpAgentAdapter extends LlmAdapter {
     const closing = [...this.remotes.values()]
     this.remotes.clear()
     const teams = [...this.teams.keys()].map(key => this.closeTeam(key))
-    await Promise.all([this.release(closing), ...teams, this.catalog.dispose(), this.teamServer.dispose()])
+    await Promise.all([
+      this.release(closing),
+      ...teams,
+      ...this.pendingDisposals,
+      this.catalog.dispose(),
+      this.teamServer.dispose(),
+      this.catalogPersistQueue,
+    ])
   }
 
   private keyOf(provider: string, sessionId: string): ConnectionKey {
