@@ -1,0 +1,168 @@
+# Turns a Web profile into a front end for coding agents that speak the Agent
+# Client Protocol: Claude Code, Codex, Gemini CLI, pi, and opencode become model routes
+# through @deepseek-ai/dsh-llm-acp, new Sessions default to Claude Code with
+# the lean `ade` preset, the Seeker ADE brand replaces the official one, the
+# change request panel and worktree Sessions are on, and rows that only serve
+# direct model providers, DeepSeek accounts, uploads, telemetry, or the Harness
+# agent's own tools are disabled. Each agent must be installed and signed in
+# separately. Delete a `disabled: true` row to bring
+# that plugin back. `pnpm seeker` applies this overlay with DSH_HOME at
+# ~/.seeker. Guide: docs/guide.md.
+- insert:
+    - id: llm-acp
+      name: '@deepseek-ai/dsh-llm-acp'
+      config:
+        agents:
+          - provider: claude-code
+            name: Claude Code
+            command: npx
+            args: ['-y', '@agentclientprotocol/claude-agent-acp']
+          - provider: codex
+            name: Codex
+            command: npx
+            args: ['-y', '@agentclientprotocol/codex-acp']
+          - provider: gemini
+            name: Gemini CLI
+            command: npx
+            args: ['-y', '@google/gemini-cli', '--acp']
+          - provider: pi
+            name: pi
+            command: npx
+            args: ['-y', 'pi-acp']
+          - provider: opencode
+            name: opencode
+            command: opencode
+            args: ['acp']
+    # The agent brings its own prompt, tools, and context, so its Harness
+    # Agent loads no tool, prompt, or context plugin.
+    - id: preset-ade
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: ade
+        name: ADE
+        description: External coding agent over ACP; the agent supplies its own tools and context.
+        order: 0
+        plugins: []
+    - id: ui-brand-seeker
+      name: '@deepseek-ai/dsh-ui-brand-seeker'
+    # Agents, models, and reasoning efforts side by side in the composer, in
+    # place of the shared model menu.
+    - id: ui-model-picker-seeker
+      name: '@deepseek-ai/dsh-ui-model-picker-seeker'
+    # Opens the Web UI to the local network and Tailscale from Settings, or
+    # reports what the launcher options opened. It supplies Remote connection
+    # with the address of its QR code and login links through a `webApp` of
+    # their own, so the two rows share an isolation label.
+    - id: network-access
+      name: '@deepseek-ai/dsh-network-access'
+      inject: [webStartup]
+      isolate:
+        webApp: network-access
+      config:
+        publicUrl: !!js ctx.webStartup.publicUrl
+        launched: !!js JSON.parse(process.env.SEEKER_NETWORK_ACCESS ?? '{}')
+    # The change request panel, diffs, and worktree Sessions of the official
+    # Change requests & worktrees bundle, without its model tool, which an
+    # external agent cannot call.
+    - id: worktree
+      name: '@deepseek-ai/dsh-experimental-worktree'
+    - id: forge
+      name: '@deepseek-ai/dsh-experimental-forge'
+    - id: forge-github
+      name: '@deepseek-ai/dsh-experimental-forge-github'
+    - id: forge-gitlab
+      name: '@deepseek-ai/dsh-forge-gitlab'
+    - id: forge-session
+      name: '@deepseek-ai/dsh-experimental-forge-session'
+    - id: forge-panel
+      name: '@deepseek-ai/dsh-experimental-client-ui-forge'
+- id: agent-default-model
+  config:
+    provider: claude-code
+    model: agent
+- id: agent-preset-registry
+  config:
+    default: ade
+# The first-use Workspace goes to <Documents>/seeker-ade/default-workspace,
+# apart from DeepSeek Harness's <Documents>/deepseek-harness.
+- id: workspace-controller
+  config:
+    documentsSubdirectory: seeker-ade
+
+- id: remote-connection
+  isolate:
+    webApp: network-access
+
+# Direct model providers and their settings page.
+- id: llm-pi-ai
+  disabled: true
+- id: llm-deepseek
+  disabled: true
+- id: llm-deepseek-account
+  disabled: true
+- id: deepseek-llm-api-extensions
+  disabled: true
+- id: ui-settings-models
+  disabled: true
+
+# DeepSeek accounts, chat import, and DeepSeek-hosted web search.
+- id: deepseek-account
+  disabled: true
+- id: deepseek-auth
+  disabled: true
+- id: deepseek-chat-import
+  disabled: true
+- id: ui-settings-account
+  disabled: true
+- id: ui-account-notifications
+  disabled: true
+- id: web-search-deepseek
+  disabled: true
+- id: web-deepseek-api
+  disabled: true
+- id: ui-settings-web-search
+  disabled: true
+
+# Message feedback, session-log uploads, telemetry, and product analytics.
+- id: message-feedback
+  disabled: true
+- id: ui-message-feedback
+  disabled: true
+- id: session-log-deepseek
+  disabled: true
+- id: plugin-package-inventory-deepseek
+  disabled: true
+- id: otel
+  disabled: true
+- id: session-telemetry-otel
+  disabled: true
+- id: desktop-product-telemetry
+  disabled: true
+- id: product-analytics
+  disabled: true
+
+# The official sidebar artwork and home whale; ui-brand-seeker fills the same slots.
+- id: ui-brand-official
+  disabled: true
+
+# ACP routes refuse auxiliary requests, so model-written titles always fall
+# back to the first words of the first prompt.
+- id: session-title-llm
+  disabled: true
+
+# Settings pages, Session panel sections, and Computer Use for the Harness
+# agent loop's own tools; an ACP agent runs its own tools, so these stay empty.
+- id: ui-settings-shell
+  disabled: true
+- id: ui-settings-agent-loop
+  disabled: true
+- id: ui-settings-subagent
+  disabled: true
+- id: ui-subagent
+  disabled: true
+- id: ui-agent-team
+  disabled: true
+- id: ui-cua
+  disabled: true
+- id: cua-runtime
+  disabled: true

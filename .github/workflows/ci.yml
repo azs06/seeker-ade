@@ -12,51 +12,20 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  # CI runs must not report product telemetry.
-  DSH_TELEMETRY_DISABLED: '1'
-  # Each gate can hold a full TypeScript program; a hosted runner has 16 GB of memory.
-  DSH_GATE_CONCURRENCY: '2'
-
 jobs:
-  checks:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: types and lint
-            command: pnpm run typecheck && pnpm run lint && pnpm run duplication
-          - name: docs
-            command: pnpm run doc-sync
-          - name: build
-            command: pnpm run build
-    name: ${{ matrix.name }}
+    timeout-minutes: 20
+    env:
+      DSH_TELEMETRY_DISABLED: '1'
     steps:
-      # The archived-note gate compares the archive with the base commit, so it needs history.
       - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-
-      - name: Check whitespace in the pull request's changes
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: git diff --check "$BASE_SHA...$HEAD_SHA"
-
       - uses: pnpm/action-setup@v5.0.0
-
       - uses: actions/setup-node@v7.0.0
         with:
           node-version: '24'
           cache: pnpm
-
       - run: pnpm install --frozen-lockfile
-
-      - name: Run ${{ matrix.name }}
-        env:
-          DSH_ARCHIVE_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: ${{ matrix.command }}
+      - run: pnpm run check

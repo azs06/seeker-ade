@@ -1,0 +1,144 @@
+diff --git a/src/default-directory.ts b/src/default-directory.ts
+index b15fea8b94bccdae9bc0b2c8444c3872ba373e2c..e777ac995eb321b43ae07d646b51a65ca1337083 100644
+--- a/src/default-directory.ts
++++ b/src/default-directory.ts
+@@ -27,15 +27,41 @@ export function validateDocumentsDirectory(directory: string, platform: NodeJS.P
+   return paths.normalize(directory)
+ }
+ 
++/**
++ * Validate the folder name placed between the Documents directory and the
++ * first-use Workspace: one non-empty path segment that names a child folder.
++ * @param name - configured folder name.
++ * @returns the name unchanged.
++ * @throws when the name is empty, `.` or `..`, or contains a path separator or NUL.
++ */
++export function validateDocumentsSubdirectory(name: string): string {
++  if (name === '' || name === '.' || name === '..' || /[/\\\0]/.test(name)) {
++    throw /* plain-error: invalid deployment configuration, reported at plugin load. */ new Error(`Documents subdirectory must be one folder name: '${name}'`)
++  }
++  return name
++}
++
++/** Ask XDG for the Documents directory; minimal Linux installs lack its command, so its default location applies there. */
++async function xdgDocumentsDirectory(run: NativeCommandRunner, home: string, signal: AbortSignal): Promise<string> {
++  try {
++    return (await run('xdg-user-dir', ['DOCUMENTS'], signal, 'hidden')).stdout
++  } catch (error) {
++    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
++    return posix.join(home, 'Documents')
++  }
++}
++
+ /**
+  * Resolve the first-use directory on the Host without creating files.
+  * @param documentsDirectory - explicit deployment override for the system Documents directory.
++ * @param subdirectory - folder under the Documents directory that holds the first-use Workspace.
+  * @param signal - caller lifetime and lookup deadline.
+  * @param internals - platform facts and native command runner.
+  * @returns the absolute candidate path.
+  */
+ export async function defaultWorkspaceDirectory(
+   documentsDirectory: string | undefined,
++  subdirectory: string,
+   signal: AbortSignal,
+   internals: DocumentsDirectoryInternals = {},
+ ): Promise<string> {
+@@ -45,6 +71,7 @@ export async function defaultWorkspaceDirectory(
+   let directory = documentsDirectory
+   if (directory === undefined) {
+     const run = internals.run ?? runNativeCommand
++    const home = internals.home ?? homedir()
+     let stdout: string
+     switch (platform) {
+       case 'darwin':
+@@ -61,18 +88,18 @@ export async function defaultWorkspaceDirectory(
+         ], signal, 'hidden'))
+         break
+       case 'linux':
+-        ({ stdout } = await run('xdg-user-dir', ['DOCUMENTS'], signal, 'hidden'))
++        stdout = await xdgDocumentsDirectory(run, home, signal)
+         break
+       default:
+         throw new Error(`system Documents directory is unavailable on ${platform}`)
+     }
+     directory = stdout.replace(/[\r\n]+$/, '')
+     // XDG reports the home directory when this user directory is disabled.
+-    if (directory === '' || (platform === 'linux' && paths.normalize(directory) === (internals.home ?? homedir()))) {
++    if (directory === '' || (platform === 'linux' && paths.normalize(directory) === home)) {
+       throw new Error('system Documents directory is unavailable')
+     }
+   }
+   directory = validateDocumentsDirectory(directory, platform)
+   signal.throwIfAborted()
+-  return paths.join(directory, 'deepseek-harness', DEFAULT_WORKSPACE_DIRECTORY)
++  return paths.join(directory, validateDocumentsSubdirectory(subdirectory), DEFAULT_WORKSPACE_DIRECTORY)
+ }
+diff --git a/src/default-workspace.ts b/src/default-workspace.ts
+index de7112aa2876da5f527ead0cbe0e8823f899d035..7d94c33e6c6586f451360f5ab4719c5d2bae60c5 100644
+--- a/src/default-workspace.ts
++++ b/src/default-workspace.ts
+@@ -8,7 +8,8 @@
+ 
+ /**
+  * Leaf directory name of the first-use Workspace under
+- * `<Documents>/deepseek-harness`. Language-neutral, so one installation keeps
++ * `<Documents>/<documentsSubdirectory>`, `<Documents>/deepseek-harness` by
++ * default. Language-neutral, so one installation keeps
+  * one on-disk path across language switches. The registry derives the initial
+  * title from this same segment, which is the title
+  * {@link workspaceDisplayTitle} recognizes as automatic.
+diff --git a/src/index.ts b/src/index.ts
+index 3c45f9911d8b44d4920be3e1c2c8410ee96f73a5..52bf05637d78bdf913b126e2333f2c8b2d732cab 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -8,7 +8,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
+ import { WorkspaceCommands } from './commands.ts'
+ import { DirectoryPickerController } from './directory-picker.ts'
+ import { WorkspaceFeed, workspaceView } from './feed.ts'
+-import { defaultWorkspaceDirectory, validateDocumentsDirectory } from './default-directory.ts'
++import { defaultWorkspaceDirectory, validateDocumentsDirectory, validateDocumentsSubdirectory } from './default-directory.ts'
+ import type {
+   WorkspaceArchiveSessionRequest,
+   WorkspaceArchiveValue,
+@@ -39,12 +39,14 @@ export { DirectoryPickerController } from './directory-picker.ts'
+ export interface Config {
+   /** Override the system Documents directory with a fully qualified path. */
+   documentsDirectory?: string
++  /** Folder under the Documents directory that holds the first-use Workspace. */
++  documentsSubdirectory?: string
+   /** Maximum duration of the operating system's Documents lookup. */
+   documentsLookupTimeoutMs?: number
+ }
+ 
+ /** Directory policy after schema defaults have been applied. */
+-type ResolvedConfig = Config & { documentsLookupTimeoutMs: number }
++type ResolvedConfig = Config & { documentsSubdirectory: string; documentsLookupTimeoutMs: number }
+ 
+ declare module '@deepseek-ai/cordis' {
+   interface Context {
+@@ -59,6 +61,7 @@ export class WorkspaceController extends TypertRemoteService {
+ 
+   static Config: z<Config, ResolvedConfig> = z.object({
+     documentsDirectory: z.string(),
++    documentsSubdirectory: z.string().default('deepseek-harness'),
+     documentsLookupTimeoutMs: z.natural().min(1).default(10_000),
+   })
+ 
+@@ -75,6 +78,7 @@ export class WorkspaceController extends TypertRemoteService {
+     ctx.typert.resources.register('workspace', { field: 'workspaceId' })
+     this.config = WorkspaceController.Config(config)
+     if (this.config.documentsDirectory !== undefined) validateDocumentsDirectory(this.config.documentsDirectory)
++    validateDocumentsSubdirectory(this.config.documentsSubdirectory)
+     this.commands = new WorkspaceCommands(ctx)
+     this.feed = new WorkspaceFeed(ctx)
+     // This package is the Loader entry for both Remote owners it hosts: the
+@@ -107,7 +111,7 @@ export class WorkspaceController extends TypertRemoteService {
+     const workspace = await this.ctx.workspaceRegistry.initializeDefault(async () => {
+       const timeout = AbortSignal.timeout(this.config.documentsLookupTimeoutMs)
+       return await defaultWorkspaceDirectory(
+-        this.config.documentsDirectory, AbortSignal.any([signal, timeout]),
++        this.config.documentsDirectory, this.config.documentsSubdirectory, AbortSignal.any([signal, timeout]),
+       )
+     })
+     return workspace === undefined ? undefined : { workspace: workspaceView(workspace) }
