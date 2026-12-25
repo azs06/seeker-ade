@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { createServer as createTcpServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -135,6 +135,20 @@ describe('openNetworkAccess', () => {
     await new Promise((resolve) => { server.once('listening', resolve) })
     const { port } = server.address() as AddressInfo
     await expect(openNetworkAccess(['--tailscale', `--port=${port}`], machine())).rejects.toThrow(`port ${port} is not available`)
+    expect(lines).toEqual([])
+  })
+
+  it.each(['--help', '-h'])('opens nothing for %s, even while another program serves the port', async (help) => {
+    const server = createServer().listen(0, '127.0.0.1')
+    servers.push(server)
+    await new Promise((resolve) => { server.once('listening', resolve) })
+    const port = `--port=${(server.address() as AddressInfo).port}`
+    const forward = vi.fn((address: string, at: number) => Promise.resolve(lanAddress(address, at)))
+    const access = await openAccess(['--lan', '--tailscale', port, help], { ...machine(), forward })
+    expect(access.args).toEqual([port, help])
+    expect(access.env).toEqual({ SEEKER_NETWORK_ACCESS: '{}' })
+    expect(forward).not.toHaveBeenCalled()
+    expect(existsSync(join(root, 'calls'))).toBe(false)
     expect(lines).toEqual([])
   })
 

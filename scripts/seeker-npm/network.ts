@@ -19,6 +19,8 @@ export { NetworkAccessError }
 const DEFAULT_PORT = 3080
 /** Arguments of `dsh web` that choose an address themselves. */
 const ADDRESS_FLAGS = ['--host', '--public-url', '--tls-cert', '--tls-key']
+/** Arguments that make `dsh web` print its usage and exit without listening. */
+const HELP_FLAGS = ['--help', '-h']
 
 /** Machine facts and effects of the launcher, replaceable in tests. */
 export interface LauncherHost extends NetworkHost {
@@ -68,6 +70,7 @@ async function requireFreePort(port: number): Promise<void> {
 
 /**
  * Open the addresses that `--lan[=<address>]` and `--tailscale[=<port>]` ask for.
+ * With `--help` or `-h` it opens none, because `dsh web` only prints its usage.
  * @param argv - launcher arguments for `dsh web`, which may contain the network flags.
  * @param host - machine facts and programs; tests replace them.
  * @returns the arguments and environment that trust, advertise, and report the open addresses, and a function that closes them.
@@ -84,7 +87,7 @@ export async function openNetworkAccess(argv: readonly string[], host: LauncherH
     else if (argument.startsWith('--tailscale=')) tailscalePort = parsePort(argument.slice('--tailscale='.length), '--tailscale')
     else rest.push(argument)
   }
-  if (lan === undefined && tailscalePort === undefined) {
+  if ((lan === undefined && tailscalePort === undefined) || rest.some(argument => HELP_FLAGS.includes(argument))) {
     // An explicit empty value replaces one inherited from another Seeker ADE.
     return { args: rest, env: { SEEKER_NETWORK_ACCESS: '{}' }, close: () => Promise.resolve() }
   }
