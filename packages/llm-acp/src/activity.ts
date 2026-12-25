@@ -23,9 +23,9 @@ function firstString(...values: readonly unknown[]): string | undefined {
   return values.find(value => typeof value === 'string')
 }
 
-/** Shell text of a raw `command` input: a string, or an argv list whose `sh -c` script is unwrapped. */
+/** Shell text of a raw `command` or `CommandLine` input: a string, or an argv list whose `sh -c` script is unwrapped. */
 function commandText(rawInput: unknown): string | undefined {
-  const command = field(rawInput, 'command')
+  const command = field(rawInput, 'command') ?? field(rawInput, 'CommandLine')
   if (typeof command === 'string') return command
   if (!Array.isArray(command) || !command.every(part => typeof part === 'string')) return undefined
   const script = command.length === 3 && /^-l?c$/u.test(String(command[1])) ? command[2] : undefined

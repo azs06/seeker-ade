@@ -1,5 +1,5 @@
 ---
-description: "Agent Client Protocol agents such as Claude Code, Codex, Gemini CLI, pi, and opencode as selectable model routes, for people who want the Harness Web and Desktop UI as the front end of another coding agent."
+description: "Agent Client Protocol agents such as Claude Code, Codex, Antigravity, pi, and opencode as selectable model routes, for people who want the Harness Web and Desktop UI as the front end of another coding agent."
 kind: "package-reference"
 ---
 
@@ -7,7 +7,7 @@ kind: "package-reference"
 
 ## Summary
 
-`dsh-llm-acp` lets a Harness Session talk to an external coding agent over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each configured agent, such as Claude Code, Codex, or Gemini CLI, adds a route whose models appear in the model picker. The agent runs its own model, tools, and context in the Session's working directory. Its reply streams back as text, its thoughts as reasoning, and its commands, file changes, and plans as cards. Permission requests go to the Harness approval prompt by default. An agent can ask the other agents and their models for help, such as a review.
+`dsh-llm-acp` lets a Harness Session talk to an external coding agent over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each configured agent, such as Claude Code, Codex, or Antigravity, adds a route whose models appear in the model picker. The agent runs its own model, tools, and context in the Session's working directory. Its reply streams back as text, its thoughts as reasoning, and its commands, file changes, and plans as cards. Permission requests go to the Harness approval prompt by default. An agent can ask the other agents and their models for help, such as a review.
 
 ## Table of Contents
 
@@ -23,7 +23,7 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## Use this package
 
-Install and sign in to each agent you configure. opencode (`opencode acp`) and Gemini CLI (`gemini --acp`) serve ACP themselves; Claude Code, Codex, and pi run through their ACP adapters `@agentclientprotocol/claude-agent-acp`, `@agentclientprotocol/codex-acp`, and `pi-acp`, which use the same local sign-in as the agent's own CLI. The package does not install or sign in to any agent.
+Install and sign in to each agent you configure. Antigravity (`agy acp`) and opencode (`opencode acp`) serve ACP themselves; Claude Code, Codex, and pi run through their ACP adapters `@agentclientprotocol/claude-agent-acp`, `@agentclientprotocol/codex-acp`, and `pi-acp`, which use the same local sign-in as the agent's own CLI. The package does not install or sign in to any agent.
 
 The [ADE guide](../../docs/guide.md) starts the Web UI with a ready overlay that also selects a lean agent mode and turns off plugins these routes do not use. In another composition, declare this package as a dependency, then add a profile patch. The following patch exposes five agents and makes Claude Code the default model for new Sessions:
 
@@ -41,10 +41,10 @@ The [ADE guide](../../docs/guide.md) starts the Web UI with a ready overlay that
             name: Codex
             command: npx
             args: ['-y', '@agentclientprotocol/codex-acp']
-          - provider: gemini
-            name: Gemini CLI
-            command: npx
-            args: ['-y', '@google/gemini-cli', '--acp']
+          - provider: agy
+            name: Antigravity
+            command: agy
+            args: ['acp']
           - provider: pi
             name: pi
             command: npx

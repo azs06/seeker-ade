@@ -19,6 +19,7 @@ function call(update: Record<string, unknown>, limit = 100): RemoteToolCall {
 describe('RemoteToolCall', () => {
   it.each([
     [{ command: 'ls -a' }, 'ls -a'],
+    [{ CommandLine: 'echo hi' }, 'echo hi'],
     [{ command: ['git', 'status'] }, 'git status'],
     [{ command: ['sh', '-c', 'a && b'] }, 'a && b'],
     [{ command: ['sh', 'run', 'x'] }, 'sh run x'],
