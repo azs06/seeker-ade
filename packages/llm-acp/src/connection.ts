@@ -3,7 +3,6 @@
  * serialized prompts with streamed updates, cancellation, and teardown.
  * @module @deepseek-ai/dsh-llm-acp/connection
  */
-import { createInterface } from 'node:readline'
 import { Readable as NodeReadable, Writable as NodeWritable } from 'node:stream'
 import {
   client as createAcpClientApp,
@@ -25,24 +24,11 @@ import {
 } from '@agentclientprotocol/sdk'
 import { LlmError } from '@deepseek-ai/dsh-llm'
 import type { SubprocessHandle, SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
+import { relayDiagnostics } from './diagnostics.ts'
 import { readOptions, type AgentOptions, type AgentSelect, type ConfiguredChoices } from './options.ts'
 
 /** How much of a background agent's stderr a failure report may quote. */
 const DIAGNOSTIC_TAIL_BYTES = 2_048
-
-/**
- * How claude-agent-acp starts the line it logs for each Claude Code message it
- * does not know. These are harmless, arrive several times per turn, and can
- * quote a summary of the conversation.
- */
-const UNKNOWN_MESSAGE_PREFIX = 'Unexpected case: {'
-
-/** Pass an agent's stderr on to the terminal, without its unknown-message lines. */
-function relayDiagnostics(stderr: NodeReadable): void {
-  createInterface({ input: stderr, crlfDelay: Infinity }).on('line', (line) => {
-    if (!line.startsWith(UNKNOWN_MESSAGE_PREFIX)) process.stderr.write(`${line}\n`)
-  })
-}
 
 /** Resolved launch facts for one agent process. */
 export interface AcpConnectionSpec {
@@ -195,7 +181,7 @@ export class AcpConnection {
     if (child.stdin === undefined || child.stdout === undefined) {
       throw /* plain-error: the subprocess service returns every requested pipe, so a missing one is a defect. */ new Error('llm-acp: subprocess implementation dropped a piped protocol stream')
     }
-    if (child.stderr !== undefined) relayDiagnostics(child.stderr)
+    if (child.stderr !== undefined) relayDiagnostics(child.stderr, child.done)
     // A spawn or provider failure rejects `done` itself; any exit is a failure too.
     const exited: Promise<never> = child.done.then(
       outcome => Promise.reject(new LlmError(`ACP agent exited (code ${String(outcome.exitCode)}, signal ${String(outcome.signal)})`, 'STREAM_CLOSED')),

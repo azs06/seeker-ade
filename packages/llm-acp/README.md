@@ -121,6 +121,7 @@ Failed turns are never retried: the route's retry policy allows no retries becau
 | [`src/index.ts`](src/index.ts) | Plugin entry: configuration, route registration, and wiring |
 | [`src/adapter.ts`](src/adapter.ts) | The `LlmAdapter`: per-Session connections, resume, permission policy, and model choices |
 | [`src/connection.ts`](src/connection.ts) | One agent process: spawn through `ctx.subprocess`, ACP handshake, options, cancellation, and EOF-then-terminate disposal |
+| [`src/diagnostics.ts`](src/diagnostics.ts) | Relays a Session agent's error output to the terminal without unknown-message lines |
 | [`src/catalog.ts`](src/catalog.ts) | Models, efforts, modes, and commands per route, and the background listing |
 | [`src/catalog-cache.ts`](src/catalog-cache.ts) | Stores each route's last offer under the Harness home and validates it on read |
 | [`src/options.ts`](src/options.ts) | Reads the ACP model, effort, mode, and Ultracode selections, and lists a model's efforts |
@@ -220,7 +221,7 @@ Calls append to the history. Selecting a Harness model removes `agent_tool` from
 - **Group titles need this checkout**: the published `seeker-ade` package runs the released `dsh-client-ui-chat`, which titles a collapsed group of agent calls **Called tools** instead of naming the work.
 - **Access mode maps to approval only**: the Harness sandbox mode does not reach the agent; its own sandbox and permission settings decide what it may do without asking.
 - **Agent environment**: each agent inherits the credential-scrubbed Harness environment, including terminal-multiplexer variables, and its own user settings and hooks; startup output such as the pi-acp startup information block appears in the first reply unless the agent's own settings disable it (`quietStartup` for pi).
-- **Unknown Claude Code messages are hidden**: the Claude Code adapter logs `Unexpected case: {…}` for each message type it does not know, several times per turn. These lines are left out of the terminal; all other error output of a Session's agent is shown.
+- **Unknown Claude Code messages are hidden**: the Claude Code adapter logs `Unexpected case: {…}` for each message type it does not know, several times per turn. These lines are left out of the terminal; all other error output of a Session's agent is shown unchanged.
 - **Auxiliary requests fail**: features that call the selected model for titles or summaries fall back to their non-model behavior or fail on these routes.
 
 <a id="dev-note"></a>
