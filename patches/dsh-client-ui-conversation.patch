@@ -1,0 +1,667 @@
+diff --git a/src/client/apply.ts b/src/client/apply.ts
+index fb8b1a587bcc4f4bef61554523cd016c7f9f2ed1..938e0bd39621dfe6582a89d658b34fbcfbdd5de6 100644
+--- a/src/client/apply.ts
++++ b/src/client/apply.ts
+@@ -344,6 +344,13 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
+     },
+   }, ConversationRoot)
+ 
++  // One source for every occurrence: the workspace control renders the mark list only while it holds an entry, so
++  // a composition without one keeps the control's markup.
++  const workspaceMark: ConversationInjected['hooks']['workspaceMark'] = {
++    getSnapshot: () => slots.entries('conversation.hero.workspace.mark').length > 0,
++    subscribe: listener => slots.subscribe('conversation.hero.workspace.mark', listener),
++  }
++
+   const registerConversationContent = () => slots.registerFactory({
+     name: 'conversation.content',
+     scope: 'session-maybe',
+@@ -355,7 +362,9 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
+       'conversation.input.dock': { kind: 'list', scope: 'session' },
+       'conversation.hero.frame': { kind: 'hoc', scope: 'root' },
+       'conversation.hero.brand.mark': { kind: 'single', scope: 'root' },
++      'conversation.hero.headline': { kind: 'hoc', scope: 'root', inline: true },
+       'conversation.hero.workspace': { kind: 'single', scope: 'root' },
++      'conversation.hero.workspace.mark': { kind: 'list', scope: 'session', inline: true },
+       'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
+       'conversation.hero.options': { kind: 'list', scope: 'session' },
+     },
+@@ -366,6 +375,7 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
+     inject: (sessionId: SessionId | undefined): ConversationInjected => ({
+       hooks: {
+         composerBlock: sessionId === undefined ? ABSENT_BLOCK : composerBlocks.storeFor(sessionId),
++        workspaceMark,
+       },
+       moveDraft: (nextId) => {
+         if (sessionId !== undefined && nextId !== sessionId) {
+diff --git a/src/client/contract/slots.ts b/src/client/contract/slots.ts
+index ea9c71386ef09244787d70b292ea7af3b80ae803..bb92d52fa034ca6237a5424140bf71a0c1900d03 100644
+--- a/src/client/contract/slots.ts
++++ b/src/client/contract/slots.ts
+@@ -298,8 +298,41 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
+     'conversation.hero.frame': { kind: 'hoc'; scope: 'root'; owner: HeroFrameOwnerProps }
+     /** Brand mark shown before the blank-session headline. */
+     'conversation.hero.brand.mark': { kind: 'single'; scope: 'root'; owner: HeroBrandMarkOwnerProps }
++    /**
++     * Layers wrapping the default headline text of the standalone blank home; a layer that omits `children`
++     * replaces that text, and the preview badge still follows it. An owner `headline` and embedded occurrences
++     * render outside this slot.
++     */
++    'conversation.hero.headline': { kind: 'hoc'; scope: 'root'; inline: true }
+     /** Agent-preset control staged for a New Session. */
+     'conversation.hero.agentPreset': { kind: 'single'; scope: 'session-maybe'; owner: HeroAgentPresetOwnerProps }
++    /**
++     * Marks inside the New Session workspace control, before its folder icon: what a plugin adds to the workspace's
++     * name for this Session, such as the machine its tool calls run on. Rendered only for a Session whose workspace
++     * the control names, and only while a mark is registered. The root element of a mark is a flex item of the
++     * control: it gives way before the workspace title (a large `flex-shrink` and its own `min-width`), and it holds
++     * phrasing content without a control of its own, because the control is one button. The text of the marks comes
++     * first in the control's accessible name. A control that shows a mark gives way before the row's other controls
++     * and may exceed the 360px a control without one is limited to; a control that shows none is laid out as it is
++     * without this list. A mark is not a second control: it holds no focusable or clickable element, and a pointer
++     * over it, a press on it, and the keyboard's focus belong to the control.
++     * @example
++     * return {
++     *   inject: ['slots'],
++     *   apply(ctx) {
++     *     const label = 'Build machine' // Localize in the contributing package.
++     *     ctx.slots.inject('conversation.hero.workspace.mark', () => ctx.slots.register(
++     *       { name: 'conversation.hero.workspace.mark', id: 'runs-on', order: 100 },
++     *       () => React.createElement(
++     *         'span',
++     *         { style: { flex: '0 1000 auto', minWidth: 0, marginRight: 6, overflow: 'hidden', textOverflow: 'ellipsis' } },
++     *         label,
++     *       ),
++     *     ))
++     *   },
++     * }
++     */
++    'conversation.hero.workspace.mark': { kind: 'list'; scope: 'session'; inline: true }
+     /** Compact options right-aligned in the New Session row after the workspace and preset controls; rendered only with a Session. */
+     'conversation.hero.options': { kind: 'list'; scope: 'session' }
+     /**
+@@ -388,7 +421,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
+         'conversation.input.dock': { kind: 'list'; scope: 'session' }
+         'conversation.hero.frame': { kind: 'hoc'; scope: 'root' }
+         'conversation.hero.brand.mark': { kind: 'single'; scope: 'root' }
++        'conversation.hero.headline': { kind: 'hoc'; scope: 'root'; inline: true }
+         'conversation.hero.workspace': { kind: 'single'; scope: 'root' }
++        'conversation.hero.workspace.mark': { kind: 'list'; scope: 'session'; inline: true }
+         'conversation.hero.agentPreset': { kind: 'single'; scope: 'session-maybe' }
+         'conversation.hero.options': { kind: 'list'; scope: 'session' }
+       }
+@@ -508,8 +543,12 @@ export interface ConversationInjected {
+    * with a submission in flight stays where it is.
+    */
+   moveDraft: WorkspaceSessionAdopter
+-  /** Session-addressed composer block source, or the stable absent source. */
+-  hooks: { composerBlock: ObservableSnapshot<ComposerBlock | undefined> }
++  hooks: {
++    /** Session-addressed composer block source, or the stable absent source. */
++    composerBlock: ObservableSnapshot<ComposerBlock | undefined>
++    /** True while a mark is registered for the New Session workspace control. */
++    workspaceMark: ObservableSnapshot<boolean>
++  }
+ }
+ 
+ /** Business callbacks injected into the strict Session body. */
+diff --git a/src/client/input/decorations.ts b/src/client/input/decorations.ts
+index 637c6874a17ebb61097edc3d46aec0a2351d5904..bacb23ea5b749bdb2b1b55b92842681ee345d19e 100644
+--- a/src/client/input/decorations.ts
++++ b/src/client/input/decorations.ts
+@@ -65,6 +65,59 @@ function pathEnd(draft: string, start: number, token: string): number | undefine
+  */
+ const SLASH_TOKEN_END_RE = /^(?:\s|$)/
+ 
++const lexiconSetCache = new WeakMap<readonly string[], ReadonlySet<string>>()
++
++function lexiconSet(names: readonly string[] | undefined): ReadonlySet<string> | undefined {
++  if (names === undefined || names.length === 0) return undefined
++  let set = lexiconSetCache.get(names)
++  if (set === undefined) {
++    set = new Set(names)
++    lexiconSetCache.set(names, set)
++  }
++  return set
++}
++
++/** Yield the `/name` and `@name` tokens that a lexicon lists, in draft order. */
++function* namedTextRefs(draft: string, lexicon: ReadonlyMap<'/' | '@', readonly string[]>): Generator<TextRefRange, undefined> {
++  const slashSet = lexiconSet(lexicon.get('/'))
++  const mentionSet = lexiconSet(lexicon.get('@'))
++  if (slashSet === undefined && mentionSet === undefined) return
++  for (const m of draft.matchAll(TEXT_REF_RE)) {
++    const trigger = m[2] as '/' | '@'
++    const name = m[3] ?? ''
++    if (!(trigger === '/' ? slashSet : mentionSet)?.has(name)) continue
++    if (trigger === '/' && !SLASH_TOKEN_END_RE.test(draft.slice(m.index + m[0].length))) continue
++    const start = m.index + (m[1]?.length ?? 0)
++    yield { start, end: start + 1 + name.length, trigger }
++  }
++}
++
++/**
++ * Find the earliest plain-text reference token without scanning or sorting the rest of `draft`.
++ * Matches {@link scanTextRefs}`(draft, lexicon)[0]` in O(n) for repeated Lexical entity splits.
++ * @param draft - draft text.
++ * @param lexicon - per-trigger name lists; missing catalogs match no named tokens.
++ * @returns earliest matched range, or `undefined` when none matches.
++ */
++export function findFirstTextRef(
++  draft: string, lexicon: ReadonlyMap<'/' | '@', readonly string[]>,
++): TextRefRange | undefined {
++  if (draft === '') return undefined
++  const named = namedTextRefs(draft, lexicon).next().value
++  PATH_TOKEN_RE.lastIndex = 0
++  let path: RegExpExecArray | null
++  while ((path = PATH_TOKEN_RE.exec(draft)) !== null) {
++    const start = path.index + (path[1]?.length ?? 0)
++    if (named !== undefined && start >= named.start) break
++    const end = pathEnd(draft, start, path[2] ?? '')
++    if (end !== undefined) {
++      if (named !== undefined && start < named.end && end > named.start) continue
++      return { start, end, trigger: '@' }
++    }
++  }
++  return named
++}
++
+ /**
+  * Scan the draft for plain-text reference tokens against the hot lexicons.
+  * Word-boundary discipline: the trigger must sit at the draft
+@@ -79,18 +132,7 @@ export function scanTextRefs(
+   draft: string, lexicon: ReadonlyMap<'/' | '@', readonly string[]>,
+ ): TextRefRange[] {
+   if (draft === '') return []
+-  const out: TextRefRange[] = []
+-  TEXT_REF_RE.lastIndex = 0
+-  let m: RegExpExecArray | null
+-  while ((m = TEXT_REF_RE.exec(draft)) !== null) {
+-    const trigger = m[2] as '/' | '@'
+-    const name = m[3] ?? ''
+-    if (trigger === '/' && !SLASH_TOKEN_END_RE.test(draft.slice(m.index + m[0].length))) continue
+-    if (lexicon.get(trigger)?.includes(name)) {
+-      const start = m.index + (m[1]?.length ?? 0)
+-      out.push({ start, end: start + 1 + name.length, trigger })
+-    }
+-  }
++  const out = [...namedTextRefs(draft, lexicon)]
+   PATH_TOKEN_RE.lastIndex = 0
+   let path: RegExpExecArray | null
+   while ((path = PATH_TOKEN_RE.exec(draft)) !== null) {
+diff --git a/src/client/input/editor/text-ref.ts b/src/client/input/editor/text-ref.ts
+index 6a09b0c741bc1bccd1e6b25f14d86a3e436483d5..05e65bb2f6419d5d264af437984bf35922d6b8ca 100644
+--- a/src/client/input/editor/text-ref.ts
++++ b/src/client/input/editor/text-ref.ts
+@@ -5,7 +5,7 @@ import { TextNode } from 'lexical'
+ import { registerLexicalTextEntity } from '@lexical/text'
+ import { mergeRegister } from '@lexical/utils'
+ import { $getRoot, HISTORY_MERGE_TAG } from 'lexical'
+-import { scanTextRefs } from '../decorations.ts'
++import { findFirstTextRef } from '../decorations.ts'
+ import css from './composer-editor.module.css'
+ 
+ /** JSON form of one text-ref node. */
+@@ -101,7 +101,7 @@ export function registerTextRefDecoration(
+   lexiconOf: () => ReadonlyMap<'/' | '@', readonly string[]>,
+ ): () => void {
+   const getMatch: TextRefMatch = (text) => {
+-    const range = scanTextRefs(text, lexiconOf())[0]
++    const range = findFirstTextRef(text, lexiconOf())
+     return range === undefined ? null : { start: range.start, end: range.end }
+   }
+   return mergeRegister(
+diff --git a/src/client/skeleton/ContextMeter.module.css b/src/client/skeleton/ContextMeter.module.css
+index 9c7cf9c31dbad90b5f1a344c618644af22d03eac..8fad901b3493e7db659150b6b2dc258cf8ba3abb 100644
+--- a/src/client/skeleton/ContextMeter.module.css
++++ b/src/client/skeleton/ContextMeter.module.css
+@@ -72,19 +72,17 @@
+   overflow-y: auto;
+   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+-  position-area: none;
+-  /* Anchor insets stay linear because scroll compensation runs after layout;
+-     a clamp would drift from a sticky trigger while the transcript grows. */
+-  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+-  bottom: calc(anchor(top) + 8px);
+-  left: anchor(left);
+-  right: 12px;
+-  position-try-fallbacks: --dsh-context-window, --dsh-context-opposite, --dsh-context-wide-opposite, --dsh-context-tall, --dsh-context-viewport;
++  /* Insets stay auto and margins hold the 8px gap and the window edges: WebKit
++     keeps a card in a `display: contents` portal on a sticky trigger that moves
++     while the transcript grows only when position-area places it; anchor()
++     insets, with or without fallbacks, leave it behind. */
++  position-area: top span-right;
++  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 8px 0;
+   align-self: end;
+   justify-self: start;
++  position-try-fallbacks: --dsh-context-window, flip-block, --dsh-context-window flip-block, --dsh-context-tall, --dsh-context-viewport;
+   height: fit-content;
+   min-height: 0;
+-  margin: 0;
+ }
+ 
+ .header {
+@@ -178,47 +176,27 @@
+   color: var(--dsw-alias-label-primary);
+ }
+ 
++/* Fallbacks keep the panel inside the window: above the trigger, below it, then
++   over it, first on the trigger's left edge and then across the window. The
++   last option always fits, so a resize never keeps an earlier choice.
++   Chromium stops trying after five fallbacks once it remembers an earlier
++   choice, so the list holds five. */
+ @position-try --dsh-context-window {
+-  position-area: none;
+-  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+-  bottom: calc(anchor(top) + 8px);
+-  left: 12px;
+-  right: 12px;
+-  margin: 0;
++  position-area: top span-all;
++  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 8px;
+   align-self: safe end;
+   justify-self: safe end;
+ }
+ 
+-@position-try --dsh-context-opposite {
+-  top: calc(anchor(bottom) + 8px);
+-  bottom: 12px;
+-  align-self: start;
+-}
+-
+-@position-try --dsh-context-wide-opposite {
+-  top: calc(anchor(bottom) + 8px);
+-  bottom: 12px;
+-  left: 12px;
+-  right: 12px;
+-  align-self: start;
+-  justify-self: safe end;
+-}
+-
+ @position-try --dsh-context-tall {
+-  position-area: none;
+-  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+-  bottom: 12px;
+-  left: anchor(left);
+-  right: 12px;
+-  margin: 0;
++  position-area: span-all span-right;
++  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 12px 0;
+   align-self: safe start;
+-  justify-self: start;
+ }
+ 
+ @position-try --dsh-context-viewport {
+-  position-area: none;
+-  inset: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 12px;
+-  margin: 0;
++  position-area: span-all;
++  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 12px;
+   align-self: safe start;
+   justify-self: safe end;
+ }
+diff --git a/src/client/skeleton/ConversationContent.tsx b/src/client/skeleton/ConversationContent.tsx
+index 9ba7c151c08efa14118a35b9ddb11f326df0f6ca..84b13706539dad427b7dd58a844619a1385ddfe2 100644
+--- a/src/client/skeleton/ConversationContent.tsx
++++ b/src/client/skeleton/ConversationContent.tsx
+@@ -14,6 +14,18 @@ function NoConversationWidthControls() {
+   return null
+ }
+ 
++/** Isolates the dock's `useInput` subscription so typing does not re-render ConversationContent. */
++function ComposerDock({
++  useInput, session, renderSlot,
++}: Pick<ConversationContentProps, 'useInput' | 'renderSlot'> & {
++  session: InputZone['session'] | undefined
++}) {
++  const inputState = useInput(s => s)
++  const zone: InputZone | undefined =
++    session === undefined || inputState === undefined ? undefined : { session, input: inputState }
++  return zone === undefined ? null : renderSlot('conversation.input.dock', zone)
++}
++
+ /**
+  * Render the shared Conversation body and its occurrence-selected local Components.
+  * @param props - Factory input, standard Session sources, and Conversation seats.
+@@ -22,7 +34,7 @@ function NoConversationWidthControls() {
+ export function ConversationContent(props: ConversationContentProps) {
+   const {
+     sessionId, phase, hero, useSession, useSessions, useSessionStatus,
+-    useWorkspaces, useInput, useComposerBlock, renderSlot, renderSlotChain,
++    useWorkspaces, useInput, useComposerBlock, useWorkspaceMark, renderSlot, renderSlotChain,
+     moveDraft, t, useFactorySlot,
+   } = props
+   const session = useSession(snapshot => snapshot)
+@@ -31,12 +43,12 @@ export function ConversationContent(props: ConversationContentProps) {
+   const [body, setBody] = useState<HTMLDivElement | null>(null)
+   const pendingInteraction = useSessionStatus(snapshot =>
+     sessionId === undefined ? undefined : snapshot.get(sessionId)?.pendingInteraction)
+-  const inputState = useInput(s => s)
+   const cwd = useSessions(s => sessionId === undefined ? undefined : s.byId[sessionId]?.cwd)
+   const workspaces = useWorkspaces(s => s)
+   // A plugin this package cannot import (ui-model-selection) says this session cannot
+   // send; its reason is already localized by whoever raised it.
+   const composerBlock = useComposerBlock(block => block)
++  const marked = useWorkspaceMark(registered => registered)
+ 
+   const [pickerOpen, setPickerOpen] = useState(false)
+   const [pendingWorkspaceId, setPendingWorkspaceId] = useState<WorkspaceId | undefined>()
+@@ -107,9 +119,6 @@ export function ConversationContent(props: ConversationContentProps) {
+     }
+   }, [pendingWorkspaceId, sessionWorkspace?.workspaceId, workspaces.phase, pendingWorkspace])
+ 
+-  const zone: InputZone | undefined =
+-    session === undefined || inputState === undefined ? undefined : { session, input: inputState }
+-
+   // The chip is a selector; label resolution walks the flow top-down:
+   //   1. a just-picked workspace (pending) → its title;
+   //   2. cold start, no session yet → placeholder ("Choose workspace");
+@@ -137,6 +146,10 @@ export function ConversationContent(props: ConversationContentProps) {
+       <WorkspaceChip
+         buttonRef={pickerAnchor}
+         label={chipTitle}
++        renderSlot={renderSlot}
++        // A mark describes this Session, so it shows only while the control names this Session's workspace: not on
++        // the placeholder, and not while a picked workspace is waiting for its own Session.
++        marked={marked && sessionId !== undefined && chipTitle !== undefined && pendingWorkspace === undefined}
+         menuOpen={pickerOpen}
+         onClick={toggleWorkspacePicker}
+         t={t}
+@@ -189,9 +202,9 @@ export function ConversationContent(props: ConversationContentProps) {
+ 
+   const composerBar = (
+     <div className={clsx(css.composerStack, hero && css.composerHero)}>
+-      {hero && <HeroShell t={t} renderSlot={renderSlot} headline={props.headline} />}
++      {hero && <HeroShell t={t} renderSlot={renderSlot} headline={props.headline} standalone={props.variant !== 'embedded'} />}
+       {hero && heroWorkspaceRow}
+-      {zone !== undefined && renderSlot('conversation.input.dock', zone)}
++      <ComposerDock useInput={useInput} session={session} renderSlot={renderSlot} />
+       {inputBar}
+     </div>
+   )
+diff --git a/src/client/skeleton/EmptyHero.tsx b/src/client/skeleton/EmptyHero.tsx
+index 87ea1273322a4ddb293b8ae1bd8de89219f429b3..ce4da7d9cdb2826479a2e301f54c60278830aa90 100644
+--- a/src/client/skeleton/EmptyHero.tsx
++++ b/src/client/skeleton/EmptyHero.tsx
+@@ -1,7 +1,7 @@
+ // The composer remains in ConversationRoot so switching out of the blank-draft
+ // phase does not remount its textarea.
+ 
+-import { useState } from 'react'
++import { useId, useState } from 'react'
+ import type { ReactNode, Ref } from 'react'
+ import {
+   FISH_LOGO_PATH, FISH_LOGO_VIEWBOX, IconChevronDownOutlineRegular, IconFolderCloseRegular, IconFolderOpenRegular,
+@@ -29,29 +29,40 @@ export function workspaceLabel(cwd: string): string {
+  * the first message the workspace stays switchable — picking another one
+  * moves the New Session flow to that workspace's blank session. Without a
+  * label the chip renders its placeholder state: closed folder + the
+- * "Choose workspace" call to action.
++ * "Choose workspace" call to action. Marks sit before the folder, inside the
++ * same button, and their text starts the button's accessible name; without
++ * marks the button is the same element it is without them.
+  * @param props.label - chip label (see {@link workspaceLabel}); omitted → placeholder.
++ * @param props.renderSlot - authorized renderer, which renders the marks inside the button.
++ * @param props.marked - true while a mark is registered, which the caller derives; the button renders the list then.
+  * @param props.menuOpen - menu expansion echo.
+  * @param props.onClick - menu toggle.
+  * @returns the chip button element.
+  */
+-export function WorkspaceChip({ buttonRef, label, menuOpen = false, onClick, t }: {
++export function WorkspaceChip({ buttonRef, label, renderSlot, marked = false, menuOpen = false, onClick, t }: {
+   buttonRef?: Ref<HTMLButtonElement>
+   label?: string | undefined
++  renderSlot: ConversationContentProps['renderSlot']
++  marked?: boolean
+   menuOpen?: boolean
+   onClick?: () => void
+   t: HeroTranslate
+ }) {
++  const id = useId()
++  const markId = `${id}-mark`
+   return (
+     <button
+       ref={buttonRef}
+       type="button"
+       className={css.workspace}
+       aria-label={t('hero.chooseWorkspace')}
++      // The name reads the marks and then the button's own label; a list whose marks render nothing adds nothing.
++      {...marked ? { id, 'aria-labelledby': `${markId} ${id}` } : {}}
+       aria-haspopup="menu"
+       aria-expanded={menuOpen}
+       onClick={onClick}
+     >
++      {marked && <span id={markId} className={css.workspaceMarks}>{renderSlot('conversation.hero.workspace.mark', {})}</span>}
+       {label === undefined
+         ? <IconFolderCloseRegular className={css.folder} size={16} />
+         : <IconFolderOpenRegular className={css.folder} size={16} />}
+@@ -65,10 +76,15 @@ export function WorkspaceChip({ buttonRef, label, menuOpen = false, onClick, t }
+ export interface HeroShellProps {
+   /** The owner's locale seat, passed down as a plain prop. */
+   t: HeroTranslate
+-  /** Authorized renderer for the hero brand-mark slot. */
++  /** Authorized renderer for the hero brand-mark and headline slots. */
+   renderSlot: ConversationContentProps['renderSlot']
+   /** Text shown instead of the default headline and preview badge. */
+   headline?: string | undefined
++  /**
++   * True for the standalone, non-embedded home, whose default headline text passes through the headline slot while
++   * the preview badge stays outside it; omitted, the text renders directly.
++   */
++  standalone?: boolean
+   /** Overlay content after the stack (modals). */
+   children?: ReactNode
+ }
+@@ -131,8 +147,16 @@ function HeroFish({ hovering }: { hovering: boolean }) {
+  * @param props - see {@link HeroShellProps}.
+  * @returns the centered hero element tree.
+  */
+-export function HeroShell({ t, renderSlot, headline, children }: HeroShellProps) {
++export function HeroShell({ t, renderSlot, headline, standalone = false, children }: HeroShellProps) {
+   const [hovering, setHovering] = useState(false)
++  let title: ReactNode
++  if (headline !== undefined) {
++    title = <span>{headline}</span>
++  } else {
++    // Own element: keeps the headline text addressable apart from the badge.
++    const defaultHeadline = <span>{t('hero.headline')}</span>
++    title = standalone ? renderSlot('conversation.hero.headline', {}, { children: defaultHeadline }) : defaultHeadline
++  }
+   return (
+     <div className={css.root}>
+       <div className={css.stack}>
+@@ -153,8 +177,7 @@ export function HeroShell({ t, renderSlot, headline, children }: HeroShellProps)
+             })}
+           </span>
+           <span className={css.titleGroup}>
+-            {/* Own element: keeps the headline text addressable apart from the badge. */}
+-            <span>{headline ?? t('hero.headline')}</span>
++            {title}
+             {headline === undefined && <span className={css.previewBadge}>{t('hero.preview')}</span>}
+           </span>
+         </div>
+diff --git a/src/client/skeleton/HeroShell.module.css b/src/client/skeleton/HeroShell.module.css
+index b77a34c2c6cebe30d3eb9220276a388b8fac3862..98147369b977971faecd01849b111e1cf89baaaa 100644
+--- a/src/client/skeleton/HeroShell.module.css
++++ b/src/client/skeleton/HeroShell.module.css
+@@ -187,8 +187,25 @@
+   color: var(--dsw-alias-label-primary);
+ }
+ 
++/* The mark list has no box: each mark's root is a flex item of the control, before the folder. */
++.workspaceMarks {
++  display: contents;
++}
++
++/* A control that shows a mark takes a shortage of the row before the row's other controls do: the mark gives way
++   first, by its own shrink factor, then the label, which the zero minimum lets shrink. The mark adds to the
++   control's width: the label keeps the 308px it has in the widest control without a mark, so a mark never
++   shortens a title the row has room for. A control that shows no mark has none of these rules. */
++.workspace:has(.workspaceMarks [data-slot-item]:not(:empty)) {
++  flex-shrink: 1000000;
++  min-width: 0;
++  max-width: 100%;
++  --dsh-hero-workspace-label-max-width: 308px;
++}
++
+ .workspaceLabel {
+   min-width: 0;
++  max-width: var(--dsh-hero-workspace-label-max-width, none);
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+diff --git a/src/client/skeleton/InputBar.tsx b/src/client/skeleton/InputBar.tsx
+index 9ccf870eedf4e513f3c0ee99657595c8f05187c1..499329d91c7bcf47efb15c6555910e37a3d833a0 100644
+--- a/src/client/skeleton/InputBar.tsx
++++ b/src/client/skeleton/InputBar.tsx
+@@ -43,8 +43,58 @@ import { ContextMeter } from './ContextMeter.tsx'
+ import { observeControlRow } from './control-row-layout.ts'
+ import css from './InputBar.module.css'
+ 
++import type { InputZone } from '../contract/slots.ts'
++
++type InputState = InputZone['input']
++
+ export type InputBarProps = ComposerBarProps<keyof typeof inputBarChildren>
+ 
++interface InputBarSlice {
++  readonly phase: InputState['phase']
++  readonly hasDraft: boolean
++  readonly draftBlank: boolean
++  readonly draftStartsSlash: boolean
++  readonly attachmentIds: InputState['attachmentIds']
++  readonly queueLength: number
++  readonly claimActive: boolean
++  readonly rawHint: string | null
++  readonly claimName: string
++}
++
++function selectInputBarSlice(state: InputState): InputBarSlice {
++  const claimActive = (state.phase === 'claimed' || state.phase === 'submitting')
++    && state.claim !== undefined && state.draft.startsWith(state.claim.token)
++  const rawHint = claimActive && state.claim.hint !== undefined
++    && state.draft.slice(state.claim.token.length).trim() === ''
++    ? state.claim.hint
++    : null
++  return {
++    phase: state.phase,
++    hasDraft: state.draft !== '',
++    draftBlank: state.draft.trim() === '',
++    draftStartsSlash: state.draft.trimStart().startsWith('/'),
++    attachmentIds: state.attachmentIds,
++    queueLength: state.queue.length,
++    claimActive,
++    rawHint,
++    claimName: state.claim?.name ?? '',
++  }
++}
++
++function sameInputBarSlice(left: InputBarSlice | undefined, right: InputBarSlice | undefined): boolean {
++  if (left === right) return true
++  if (left === undefined || right === undefined) return false
++  return left.phase === right.phase
++    && left.hasDraft === right.hasDraft
++    && left.draftBlank === right.draftBlank
++    && left.draftStartsSlash === right.draftStartsSlash
++    && left.attachmentIds === right.attachmentIds
++    && left.queueLength === right.queueLength
++    && left.claimActive === right.claimActive
++    && left.rawHint === right.rawHint
++    && left.claimName === right.claimName
++}
++
+ export const InputBar = memo(function InputBar({
+   useSession, useInput, inputActions, keyboard, addFiles, removeAttachment, resolveDraftAttachments,
+   retryFileUpload, registerFileIntake,
+@@ -55,7 +105,7 @@ export const InputBar = memo(function InputBar({
+   workspacePickerOpen = false, onRequestWorkspace,
+   placeholder, accessory,
+ }: InputBarProps) {
+-  const input = useInput(s => s)
++  const input = useInput(selectInputBarSlice, sameInputBarSlice)
+   const notice = useNotices(s => s)
+   const busyEnter = useBusyEnter(s => s)
+   const stopKeys = useStopShortcut(keys => keys)
+@@ -92,13 +142,13 @@ export const InputBar = memo(function InputBar({
+   // Session-maybe: the machine faces are absent together while no session is
+   // current; the bar renders the same DOM inert instead of a parallel tree.
+   const live = input !== undefined && keyboard !== undefined && inputActions !== undefined
+-  const draft = input?.draft ?? ''
++  const hasDraft = input?.hasDraft ?? false
+   const editor = keyboard?.editor ?? null
+   const attachments = useMemo(
+     () => input === undefined || resolveDraftAttachments === undefined ? [] : resolveDraftAttachments(input.attachmentIds),
+     [resolveDraftAttachments, input?.attachmentIds],
+   )
+-  const empty = draft.trim() === '' && attachments.length === 0
++  const empty = (input?.draftBlank ?? true) && attachments.length === 0
+   const uploads = useFileUploads(snapshot => snapshot)
+   // Send waits for every picked file and every uploading image: uploading and
+   // failed drafts both hold the gate (a failed upload is retried or removed,
+@@ -175,7 +225,7 @@ export const InputBar = memo(function InputBar({
+   const editable = live && !locked && !machineBusy
+   const steeringAvailable = subagent === null || subagent.address.mode === 'continuable'
+   const canSteerQueue = !locked && !machineBusy && !commandMenuOpen && empty && running && steeringAvailable
+-    && input.queue.length > 0
++    && input.queueLength > 0
+ 
+   useEffect(() => {
+     if (input === undefined || inputActions === undefined) return
+@@ -228,9 +278,9 @@ export const InputBar = memo(function InputBar({
+   // not focus: send-clear, failed-send restore, and first-character transitions
+   // must not steal focus from another control the user moved to.
+   useEffect(() => {
+-    if (locked || draft === '') return
++    if (locked || !hasDraft) return
+     revealSelection()
+-  }, [draft !== ''])
++  }, [hasDraft])
+ 
+   // Wheel chaining on the draft scrollport, one lifetime (it is never
+   // unmounted — the inert state renders the same element disabled). While the
+@@ -378,14 +428,14 @@ export const InputBar = memo(function InputBar({
+   // the click cannot or does not perform; every other state keeps plain Send.
+   const primaryStops = running && steeringAvailable && !sending && (empty || blocked !== undefined)
+   const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
+-    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
++    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queueLength === 0
+     && input.phase === 'plain' && retry !== undefined
+   // Disabled native buttons may omit mouseleave; their tooltip must close from state.
+   const primaryDisabled = primaryStops ? stopAction === undefined
+     : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
+   const interruptible = running && steeringAvailable && sending
+   const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
+-  const plainMessageDraft = !empty && input?.phase === 'plain' && !draft.trimStart().startsWith('/')
++  const plainMessageDraft = !empty && input?.phase === 'plain' && !input.draftStartsSlash
+   const primaryLabel = primaryStops
+     ? t('input.stop')
+     : sending
+@@ -412,15 +462,11 @@ export const InputBar = memo(function InputBar({
+   // Claim ghost hint: rendered by CSS as generated content after the last
+   // paragraph while the claim's args are blank (a hint implies a single-line
+   // token draft). The translated per-command hint wins over the claim's own.
+-  const claimActive = (input?.phase === 'claimed' || input?.phase === 'submitting')
+-    && input.claim !== undefined && draft.startsWith(input.claim.token)
+-  const rawHint = claimActive && input.claim.hint !== undefined
+-    && draft.slice(input.claim.token.length).trim() === ''
+-    ? input.claim.hint
+-    : null
++  const claimActive = input?.claimActive ?? false
++  const rawHint = input?.rawHint ?? null
+   const hint = ((): string | null => {
+     if (rawHint === null) return null
+-    const commandName = input?.claim?.name ?? ''
++    const commandName = input?.claimName ?? ''
+     const hintKey = `hint.${commandName === 'goal' && hasGoal ? 'goal.active' : commandName}`
+     // Dynamic lookup by claimed command name: unknown commands miss the
+     // dictionary and keep the machine's own hint, so the call is wide.
+@@ -504,7 +550,7 @@ export const InputBar = memo(function InputBar({
+           workspacePickerOpen={workspacePickerOpen}
+           onWorkspaceKeyDown={onWorkspaceKeyDown}
+           hint={hint}
+-          showPlaceholder={draft === '' && attachments.length === 0 && !claimActive}
++          showPlaceholder={!hasDraft && attachments.length === 0 && !claimActive}
+         />
+         <div ref={rowRef} className={css.row}>
+           <div className={css.tools} hidden={activity}>

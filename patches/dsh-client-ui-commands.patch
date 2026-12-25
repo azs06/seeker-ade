@@ -1,0 +1,78 @@
+diff --git a/src/client/directory.ts b/src/client/directory.ts
+index e0a15c54dcf1692a2d65ec427f656353a0039a87..134091bf0620ff13da46770fd3f81c841fa14498 100644
+--- a/src/client/directory.ts
++++ b/src/client/directory.ts
+@@ -27,6 +27,10 @@ class Entry {
+   commands: readonly CommandDescriptor[] = []
+   /** Bumped at each pull start; only the latest pull may publish its outcome. */
+   epoch = 0
++  /** Epoch of the soft-invalidation pull in flight, or -1. */
++  repull = -1
++  /** The commands changed after that pull started, so its outcome is discarded and pulled again. */
++  changed = false
+   lastError: unknown
+   waiters: Array<() => void> = []
+ }
+@@ -58,9 +62,22 @@ export class CommandDirectory {
+     return resolveCommand(name, entry.commands)
+   }
+ 
+-  /** Soft invalidation (commands-changed): background repull on every touched key; ready snapshots keep serving. */
++  /**
++   * Soft invalidation (commands-changed): background repull on every touched key; ready snapshots keep serving.
++   * Changes during a repull share one further pull, because a plugin can register many commands at once.
++   */
+   invalidateAll(): void {
+-    for (const key of this.entries.keys()) void this.refresh(key)
++    for (const [key, entry] of this.entries) {
++      if (entry.repull === entry.epoch) entry.changed = true
++      else void this.repull(key, entry)
++    }
++  }
++
++  private async repull(sessionId: SessionId, entry: Entry): Promise<void> {
++    do {
++      entry.repull = entry.epoch + 1
++      await this.refresh(sessionId)
++    } while (entry.changed)
+   }
+ 
+   /**
+@@ -99,7 +116,7 @@ export class CommandDirectory {
+ 
+   /**
+    * Start one pull for one session. Publishes ready/failed only while it is
+-   * still the key's latest pull (epoch guard); a ready snapshot is not
++   * still the key's latest pull (epoch guard) and no change arrived meanwhile; a ready snapshot is not
+    * demoted while the pull flies.
+    * @param sessionId - session key.
+    * @returns settled when this pull's outcome is published or discarded.
+@@ -107,20 +124,25 @@ export class CommandDirectory {
+   async refresh(sessionId: SessionId): Promise<void> {
+     const entry = this.entry(sessionId)
+     const epoch = ++entry.epoch
++    const current = (): boolean => epoch === entry.epoch && !entry.changed
++    entry.changed = false
+     if (entry.state !== 'ready') entry.state = 'pending'
+     try {
+       const commands = await this.fetchCommands(sessionId)
+-      if (epoch !== entry.epoch) return
++      if (!current()) return
+       entry.commands = commands
+       entry.state = 'ready'
+       entry.lastError = undefined
+     } catch (error) {
+-      if (epoch !== entry.epoch) return
++      if (!current()) return
+       entry.commands = []
+       entry.state = 'failed'
+       entry.lastError = error
+     } finally {
+-      if (epoch === entry.epoch) notifyWaiters(entry)
++      if (current()) {
++        entry.repull = -1
++        notifyWaiters(entry)
++      }
+     }
+   }
+ 

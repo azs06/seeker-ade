@@ -1,37 +1,3 @@
-# The repo's canonical text form is LF, enforced at checkout too: no smudge
-# boundary between working tree and repo, so byte-level gates (verify-*
-# comparisons, blob hashing, coverage offsets) see one form on every host.
-# Windows command scripts require CRLF in the working tree for cmd.exe; the
-# override after the default keeps the in-repo form normalized as text.
 * text=auto eol=lf
-*.cmd text eol=crlf
-
-*.pdf binary
-
-# Generated machine files, hash records, and verbatim code/schema dumps
-# collapsed by default in GitHub diffs. Markdown docs, hybrid files, snapshots, lint baselines, and small runtime-safety or legal files stay visible.
-.agents/notes/archived/manifest.json linguist-generated=true
-docs/persistence-schema.json linguist-generated=true
-docs/persistence-changes/*.schema.json linguist-generated=true
-docs/persistence-changes/releases/*.schema.json linguist-generated=true
-docs/persistence-changes/historical-formats/*.schema.json linguist-generated=true
-packages/workflow/workflow-ptc/src/guest-source.ts linguist-generated=true
-packages/extensions/cordis-host-runner/src/api-catalog.ts linguist-generated=true
-packages/extensions/cordis-client-runner/src/client/api-catalog.ts linguist-generated=true
-packages/extensions/cordis-client-runner/src/client/slot-catalog.ts linguist-generated=true
-packages/bundle/sdk-preset/presets/*.patch.yml linguist-generated=true
-packages/computer-use/cua-macos/native/protocol.schema.json linguist-generated=true
-packages/computer-use/cua-windows/native/protocol.schema.json linguist-generated=true
-packages.lock.json linguist-generated=true
-packages/experimental/webworker-runtime/tests/fixtures/vfs-example/home/sessions/--dsh-workspace--/*/session.v4.jsonl linguist-generated=true
-packages/experimental/webworker-runtime/tests/fixtures/vfs-example/home/storages/*.json linguist-generated=true
-
-# Unified patch blank context lines require their leading space.
-patches/*.patch whitespace=-blank-at-eol
-
-# Review layers of the forge changes view (dsh-review-layer), for this repository's own conventions:
-# plugin locale dictionaries and the session snapshot tree hide with test files, and a package's types-only module is part of its interface.
-packages/*/*/locale/*.json dsh-review-layer=test
-locales.ts dsh-review-layer=test
-snapshots/** dsh-review-layer=test
-packages/*/*/src/types.ts dsh-review-layer=interface
+# Unified patches keep the blank context lines of the files they change.
+patches/*.patch whitespace=-blank-at-eol,-blank-at-eof
