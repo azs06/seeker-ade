@@ -220,6 +220,7 @@ Calls append to the history. Selecting a Harness model removes `agent_tool` from
 - **Group titles need this checkout**: the published `seeker-ade` package runs the released `dsh-client-ui-chat`, which titles a collapsed group of agent calls **Called tools** instead of naming the work.
 - **Access mode maps to approval only**: the Harness sandbox mode does not reach the agent; its own sandbox and permission settings decide what it may do without asking.
 - **Agent environment**: each agent inherits the credential-scrubbed Harness environment, including terminal-multiplexer variables, and its own user settings and hooks; startup output such as the pi-acp startup information block appears in the first reply unless the agent's own settings disable it (`quietStartup` for pi).
+- **Unknown Claude Code messages are hidden**: the Claude Code adapter logs `Unexpected case: {…}` for each message type it does not know, several times per turn. These lines are left out of the terminal; all other error output of a Session's agent is shown.
 - **Auxiliary requests fail**: features that call the selected model for titles or summaries fall back to their non-model behavior or fail on these routes.
 
 <a id="dev-note"></a>

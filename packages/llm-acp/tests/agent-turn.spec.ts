@@ -344,6 +344,20 @@ describe('agent settings', () => {
     await adapter.dispose()
   })
 
+  it('shows the error output of a Session agent without its unknown-message lines', async () => {
+    const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+    cleanups.push(() => { write.mockRestore() })
+    const output = 'first\nUnexpected case: {"type":"system","detail":"private"}\nUnexpected case: disk full\nlast'
+    const { ctx, create } = await boot({ env: { FAKE_STDERR: output } })
+    await turn(await create(), 'hello')
+    // The last line has no line break, so it is complete only once the agent exits.
+    await ctx.fiber.dispose()
+    const shown = () => write.mock.calls.map(([text]) => String(text)).join('')
+    await vi.waitFor(() => { expect(shown()).toContain('last\n') })
+    expect(shown()).toContain('first\nUnexpected case: disk full\nlast\n')
+    expect(shown()).not.toContain('private')
+  })
+
   it('stops waiting for a listing when the call is aborted, and stops the listing on unload', async () => {
     const { ctx } = await boot({ env: { FAKE_STALL: '1' }, config: { discoverModels: true } })
     const abort = new AbortController()
