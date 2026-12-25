@@ -476,6 +476,7 @@ describe('agent settings', () => {
     await turn(agent, 'x')
     await vi.waitFor(() => { expect(names(agent)).toContain('review') })
     expect(names(agent)).not.toContain('plugin:tool')
+    expect(names(agent)).not.toContain('model')
     expect(JSON.stringify(await run('/mode'))).toContain('● default')
     expect(JSON.stringify(await run('/mode nope'))).toContain('Unknown mode')
     await run('/mode plan')

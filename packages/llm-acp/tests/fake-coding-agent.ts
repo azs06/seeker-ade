@@ -100,6 +100,7 @@ const announceCommands = (notify: (update: SessionUpdate) => Promise<void>): voi
       availableCommands: [
         { name: 'review', description: 'Review changes', input: { hint: '[scope]' } },
         { name: 'compact', description: '' },
+        { name: 'model', description: 'Also a command of the Web client' },
         { name: 'plugin:tool', description: 'Not addressable from the composer' },
       ],
     })
