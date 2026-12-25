@@ -15,6 +15,13 @@ import { followRoute } from './tool.ts'
 /** Names the Harness composer can address; agents may also offer names such as `plugin:command`. */
 const COMMAND_NAME = /^[a-z][a-z0-9_-]*$/u
 
+/**
+ * Commands the Web client adds to the composer itself, so `commands.list` does
+ * not show them. The composer lists no commands at all when an agent's command
+ * has the same name.
+ */
+const CLIENT_COMMANDS = ['model']
+
 /** Forward one advertised command as the person's own message. */
 function forwarded({ name, description, input }: AvailableCommand): CommandDefinition {
   return {
@@ -78,7 +85,7 @@ export function installCommands(ctx: Context, adapter: AcpAgentAdapter): void {
     if (!served) return
     // Registering through the agent's own scope hides these commands from every other agent.
     const fiber = agent.ctx.inject(['commands'], (scope) => {
-      const taken = new Set(scope.commands.list(agent).map(command => command.name))
+      const taken = new Set([...CLIENT_COMMANDS, ...scope.commands.list(agent).map(command => command.name)])
       for (const definition of [mode, ...commands.map(forwarded)]) {
         if (!COMMAND_NAME.test(definition.name) || taken.has(definition.name)) continue
         taken.add(definition.name)
