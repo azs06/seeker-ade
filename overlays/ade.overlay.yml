@@ -166,3 +166,18 @@
   disabled: true
 - id: cua-runtime
   disabled: true
+
+# Personalized recommendations: the Harness agent offers these cards through
+# skills, which an ACP agent does not load, so the switch in Settings has no effect.
+- id: action-cards
+  disabled: true
+- id: client-ui-action-cards
+  disabled: true
+- id: creation-recommendations
+  disabled: true
+- id: client-ui-creation-recommendations
+  disabled: true
+- id: plugin-recommendations
+  disabled: true
+- id: client-ui-plugin-recommendations
+  disabled: true

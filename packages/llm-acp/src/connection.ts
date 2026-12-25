@@ -9,6 +9,7 @@ import {
   methods,
   ndJsonStream,
   PROTOCOL_VERSION,
+  RequestError,
   type AvailableCommand,
   type ClientContext,
   type ContentBlock as AcpContentBlock,
@@ -24,6 +25,9 @@ import {
 import { LlmError } from '@deepseek-ai/dsh-llm'
 import type { SubprocessHandle, SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
 import { readOptions, type AgentOptions, type AgentSelect, type ConfiguredChoices } from './options.ts'
+
+/** How much of a background agent's stderr a failure report may quote. */
+const DIAGNOSTIC_TAIL_BYTES = 2_048
 
 /** Resolved launch facts for one agent process. */
 export interface AcpConnectionSpec {
@@ -41,6 +45,8 @@ export interface AcpConnectionSpec {
   readonly disposeGraceMs: number
   /** How long an agent may take to acknowledge a cancelled prompt. */
   readonly cancelGraceMs: number
+  /** Keep the agent's stderr out of the terminal and quote its end when the agent fails to start. */
+  readonly background?: boolean
   /** Tool server offered to the agent when it accepts one over HTTP. */
   readonly toolServer?: McpServer
   /** Remote session to continue when the agent can restore it. */
@@ -166,7 +172,7 @@ export class AcpConnection {
     const child = spec.spawn({
       argv: [spec.command, ...spec.args],
       cwd: spec.cwd,
-      stdio: { stdin: 'pipe', stdout: 'pipe', stderr: 'inherit' },
+      stdio: { stdin: 'pipe', stdout: 'pipe', stderr: spec.background === true ? { maxBytes: DIAGNOSTIC_TAIL_BYTES } : 'inherit' },
       graceMs: spec.disposeGraceMs,
       env: { ...spec.env },
     })
@@ -223,7 +229,10 @@ export class AcpConnection {
         /* v8 ignore start -- the subprocess provider lost its managed range; the startup failure stays authoritative */
         .catch(() => { /* reported by the startup failure below */ })
       /* v8 ignore stop */
-      throw error
+      const diagnostics = child.collected.stderr?.readFrom(0).text.trim() ?? ''
+      // An agent that answered with an error has already named the cause.
+      if (diagnostics === '' || error instanceof RequestError) throw error
+      throw new LlmError(`${error instanceof Error ? error.message : String(error)}: ${diagnostics}`, 'STREAM_CLOSED', { cause: error })
     } finally {
       signal.removeEventListener('abort', onAbort)
     }

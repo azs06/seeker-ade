@@ -12,6 +12,7 @@ import CommandRuntime from '@deepseek-ai/dsh-commands'
 import { createUserMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, ReasoningEffortId, ToolResultMessage } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
+import type { SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import * as acp from '../src/index.ts'
 import { AcpAgentAdapter } from '../src/adapter.ts'
@@ -322,6 +323,25 @@ describe('agent settings', () => {
   it('accepts a stored model while the agent cannot be listed', async () => {
     const { ctx } = await boot({ env: { FAKE_LOCKED: '1' }, config: { discoverModels: true } })
     expect(await ctx.llm.resolveModelInfo('fake', 'large')).toMatchObject({ id: 'large', name: 'large' })
+  })
+
+  it.each<[string, Record<string, string>, RegExp]>([
+    ['quotes the output of an agent that crashes', { FAKE_CRASH: 'cannot find its settings' }, /^llm-acp: F did not list its models.*: cannot find its settings$/],
+    ['names the error of an agent that refuses a session', { FAKE_LOCKED: '1' }, /^llm-acp: F did not list its models.*: Authentication required$/],
+  ])('%s in one listing warning', async (_, env, reason) => {
+    const { ctx } = await boot({ env })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { /* asserted below */ })
+    cleanups.push(() => { warn.mockRestore() })
+    const spawn = vi.fn((spec: SubprocessSpawnSpec) => ctx.subprocess.spawn(spec))
+    const adapter = new AcpAgentAdapter(
+      { get: () => undefined, subprocess: { spawn } } as never,
+      acp.Config({ agents: [{ provider: 'fake', name: 'F', command: process.execPath, args: [fakeAgent], env }] } as acp.Config),
+    )
+    await adapter.listModels('fake')
+    await vi.waitFor(() => { expect(warn).toHaveBeenCalledOnce() }, { timeout: 10_000 })
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(reason))
+    expect(spawn.mock.calls[0]?.[0].stdio.stderr).not.toBe('inherit')
+    await adapter.dispose()
   })
 
   it('stops waiting for a listing when the call is aborted, and stops the listing on unload', async () => {

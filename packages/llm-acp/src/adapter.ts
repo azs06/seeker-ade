@@ -134,12 +134,15 @@ export class AcpAgentAdapter extends LlmAdapter {
         ...this.launch(this.route(provider)),
         // A neutral directory: the listing belongs to no project.
         cwd: tmpdir(),
+        background: true,
         /* v8 ignore next -- a listing sends no prompt, and requests outside a prompt never reach this answer */
         answerPermission: () => Promise.resolve({ outcome: { outcome: 'cancelled' } }),
         onChange,
       }, signal),
       onFailure: (provider, error) => {
-        this.ctx.logger.info('llm-acp: %s did not list its models, so only its default model is offered: %o', this.route(provider).name, error)
+        const reason = error instanceof Error ? error.message : String(error)
+        // `dsh web` keeps plugin log messages in memory, so the logger would hide this from the person.
+        console.warn(`llm-acp: ${this.route(provider).name} did not list its models, so only its default model is offered: ${reason}`)
       },
       onChange: (provider) => {
         this.persistCatalog()

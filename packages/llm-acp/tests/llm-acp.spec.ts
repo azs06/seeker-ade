@@ -16,8 +16,11 @@ type SessionId = NonNullable<GenerateOptions['sessionId']>
 
 const fakeAgent = fileURLToPath(new URL('./fake-acp-agent.ts', import.meta.url))
 const dirs: string[] = []
+const contexts: Context[] = []
 
-afterEach(() => {
+afterEach(async () => {
+  // The subprocess runtime listens for process exit until its root context is disposed.
+  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()))
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -35,6 +38,7 @@ async function setup({ env = {}, permission = 'ask', approval = 'absent', workin
   const cwd = mkdtempSync(join(tmpdir(), 'llm-acp-'))
   dirs.push(cwd)
   const ctx = new Context()
+  contexts.push(ctx)
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(LocalSubprocessRuntime)
   const agents = new Map(['session', 'session2'].map(id => [id, { id, session: { id } }]))
