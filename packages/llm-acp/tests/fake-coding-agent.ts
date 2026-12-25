@@ -17,6 +17,7 @@
  * only through `session/set_mode`.
  * `FAKE_LEGACY=none` restores nothing. `FAKE_ALTERNATE` names a file that makes every second
  * process offer no modes and only the default model; `FAKE_STALL=1` never opens a session.
+ * `FAKE_CRASH` prints its value to stderr and exits at startup.
  * `tool <name> <json>;` calls a tool of the offered Model Context Protocol server, after asking permission.
  * `refuse` and `silent` end the turn without an answer.
  * @module @deepseek-ai/dsh-llm-acp/tests/fake-coding-agent
@@ -33,6 +34,10 @@ const {
   FAKE_STORE: store, FAKE_GO: go, FAKE_DEAF: deaf, FAKE_LOCKED: locked,
   FAKE_LEGACY: legacy, FAKE_ALTERNATE: alternate, FAKE_STALL: stall, FAKE_KEPT: kept, FAKE_ULTRACODE: ultracode,
 } = process.env
+if (process.env.FAKE_CRASH !== undefined) {
+  console.error(process.env.FAKE_CRASH)
+  process.exit(1)
+}
 /** Tool server the client offered. */
 let tools: McpServer | undefined
 const settings = { model: 'default', effort: 'medium', mode: 'default', ultracode: ultracode ?? 'off' }

@@ -1,7 +1,8 @@
 # Opt-in companion to ade.overlay.yml: brings back DeepSeek Harness's own
 # agent with a DeepSeek API key. DeepSeek models return to the model picker,
 # the Models settings page returns for the key, and the settings pages,
-# Session panel sections, and Computer Use that the agent's tools use return.
+# Session panel sections, and Computer Use that the agent's tools use return,
+# and so do its personalized recommendations.
 # Apply it after ade.overlay.yml:
 #   pnpm seeker --patch overlays/ade-deepseek.overlay.yml
 # A DeepSeek Session needs a preset with tools, such as Standard; the ADE
@@ -32,6 +33,20 @@
 - id: ui-cua
   disabled: !!js "process.platform !== 'darwin' && process.platform !== 'win32'"
 - id: cua-runtime
+  disabled: false
+
+# Personalized recommendations, which the Harness agent offers through skills.
+- id: action-cards
+  disabled: false
+- id: client-ui-action-cards
+  disabled: false
+- id: creation-recommendations
+  disabled: false
+- id: client-ui-creation-recommendations
+  disabled: false
+- id: plugin-recommendations
+  disabled: false
+- id: client-ui-plugin-recommendations
   disabled: false
 
 # The Models page shows a first-run preview notice about DeepSeek Harness
