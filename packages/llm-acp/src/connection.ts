@@ -24,6 +24,7 @@ import {
 } from '@agentclientprotocol/sdk'
 import { LlmError } from '@deepseek-ai/dsh-llm'
 import type { SubprocessHandle, SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
+import { relayDiagnostics } from './diagnostics.ts'
 import { readOptions, type AgentOptions, type AgentSelect, type ConfiguredChoices } from './options.ts'
 
 /** How much of a background agent's stderr a failure report may quote. */
@@ -172,7 +173,7 @@ export class AcpConnection {
     const child = spec.spawn({
       argv: [spec.command, ...spec.args],
       cwd: spec.cwd,
-      stdio: { stdin: 'pipe', stdout: 'pipe', stderr: spec.background === true ? { maxBytes: DIAGNOSTIC_TAIL_BYTES } : 'inherit' },
+      stdio: { stdin: 'pipe', stdout: 'pipe', stderr: spec.background === true ? { maxBytes: DIAGNOSTIC_TAIL_BYTES } : 'pipe' },
       graceMs: spec.disposeGraceMs,
       env: { ...spec.env },
     })
@@ -180,6 +181,7 @@ export class AcpConnection {
     if (child.stdin === undefined || child.stdout === undefined) {
       throw /* plain-error: the subprocess service returns every requested pipe, so a missing one is a defect. */ new Error('llm-acp: subprocess implementation dropped a piped protocol stream')
     }
+    if (child.stderr !== undefined) relayDiagnostics(child.stderr, child.done)
     // A spawn or provider failure rejects `done` itself; any exit is a failure too.
     const exited: Promise<never> = child.done.then(
       outcome => Promise.reject(new LlmError(`ACP agent exited (code ${String(outcome.exitCode)}, signal ${String(outcome.signal)})`, 'STREAM_CLOSED')),

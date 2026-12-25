@@ -344,6 +344,16 @@ describe('agent settings', () => {
     await adapter.dispose()
   })
 
+  it('shows the error output of a Session agent without its unknown-message lines', async () => {
+    const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+    cleanups.push(() => { write.mockRestore() })
+    const { create } = await boot({ env: { FAKE_STDERR: 'first\nUnexpected case: {"detail":"private"}\nlast' } })
+    await turn(await create(), 'hello')
+    const shown = () => write.mock.calls.map(([text]) => String(text)).join('')
+    await vi.waitFor(() => { expect(shown()).toMatch(/first\n[^]*last/) })
+    expect(shown()).not.toContain('private')
+  })
+
   it('stops waiting for a listing when the call is aborted, and stops the listing on unload', async () => {
     const { ctx } = await boot({ env: { FAKE_STALL: '1' }, config: { discoverModels: true } })
     const abort = new AbortController()
