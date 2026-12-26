@@ -61,6 +61,8 @@
       config:
         publicUrl: !!js ctx.webStartup.publicUrl
         launched: !!js JSON.parse(process.env.SEEKER_NETWORK_ACCESS ?? '{}')
+    - id: agent-settings
+      name: '@deepseek-ai/dsh-agent-settings'
     # The change request panel, diffs, and worktree Sessions of the official
     # Change requests & worktrees bundle, without its model tool, which an
     # external agent cannot call.
@@ -76,6 +78,8 @@
       name: '@deepseek-ai/dsh-experimental-forge-session'
     - id: forge-panel
       name: '@deepseek-ai/dsh-experimental-client-ui-forge'
+- id: ui-agent-preset
+  disabled: true
 - id: agent-default-model
   config:
     provider: claude-code

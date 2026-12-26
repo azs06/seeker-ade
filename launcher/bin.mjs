@@ -14,6 +14,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
+import { prepareProviders } from '@deepseek-ai/dsh-agent-settings/providers'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -50,6 +51,9 @@ if (pendingPatch) rest.push('--patch')
 const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('npm_') && name !== 'INIT_CWD'))
 const home = process.env.DSH_HOME
 const env = { ...inherited, DSH_HOME: home !== undefined && home.trim().length > 0 ? home : join(homedir(), '.seeker') }
+// The settings panel owns this layer. Explicit command-line patches still win.
+const providers = prepareProviders(env.DSH_HOME, join(here, 'ade.overlay.yml'))
+patches.splice(2, 0, '--patch', providers)
 const access = await openNetworkAccess(rest).catch((error) => {
   if (!(error instanceof NetworkAccessError)) throw error
   console.error(`seeker-ade: ${error.message}`)

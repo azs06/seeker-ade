@@ -65,6 +65,12 @@ A signed-in device has full access: it can run agents, commands, and terminals a
 <a id="work-with-agents"></a>
 ## Work with agents
 
+Open **Settings → Agents & providers** to choose the default for new Sessions. External agents always use **ADE**. The label above the composer shows the active mode. The model you choose before your first message determines which tools the Session loads.
+
+- **Disable** an agent to take it out of the picker while keeping its configuration. **Remove** deletes a custom entry. You can restore a built-in agent from the same panel. These actions leave the CLI, its sign-in and your Session history intact.
+- **Add provider** connects a local ACP agent. Give it a display name, a unique lowercase ID, an executable and one argument per line. For example, enter `opencode` as the command and `acp` as its only argument. Model discovery can run the command on this computer. Use trusted commands and keep secrets out of the arguments.
+- **Save changes** applies the draft once active turns have finished. Keep at least one provider enabled. The owner’s choices live in `ade-providers.json` under `DSH_HOME` (normally `~/.seeker`). Explicit command-line patches take precedence. If you disable a Session’s current provider, select another model or re-enable that provider.
+
 - **Choose an agent.** Pick Claude Code, Codex, Gemini CLI, pi, or opencode in the model picker. The first entry uses the model and effort configured in the agent's own settings, and the composer shows them, for example **Opus 5.6 High**. An agent that does not report them shows its own name or **Default** instead. The agent's other models and reasoning efforts follow once it is installed and signed in.
 - **Turn on Ultracode.** With Claude Code, the picker shows an **Ultracode** switch below the reasoning efforts of models that offer it. While it is on, Claude Code works in multi-agent workflows by default, which uses more tokens. The setting is saved with the Session, and the switch takes precedence over Claude Code's own setting.
 - **Find a model quickly.** The [model picker](../packages/ui-model-picker-seeker/README.md) shows agents on the left, the agent's models in the middle, and the reasoning efforts of the model in use on the right. Star the models you use often to keep them under the star at the top left. While the picker is open, Ctrl+1 to Ctrl+9 (Cmd on macOS) choose a listed model.
@@ -89,6 +95,7 @@ Sessions created before you added the overlay keep their mode and continue to wo
 
 | Group | Rows |
 |---|---|
+| Preset chooser and preset editor | `ui-agent-preset` |
 | Direct model providers and the **Models** settings page | `llm-pi-ai`, `llm-deepseek`, `llm-deepseek-account`, `deepseek-llm-api-extensions`, `ui-settings-models` |
 | DeepSeek account, chat import, and web search | `deepseek-account`, `deepseek-auth`, `deepseek-chat-import`, `ui-settings-account`, `ui-account-notifications`, `web-search-deepseek`, `web-deepseek-api`, `ui-settings-web-search` |
 | Message feedback, uploads, and telemetry | `message-feedback`, `ui-message-feedback`, `session-log-deepseek`, `plugin-package-inventory-deepseek`, `otel`, `session-telemetry-otel`, `desktop-product-telemetry`, `product-analytics` |
@@ -102,11 +109,11 @@ The experimental **Voice input** and **Read aloud** plugins need a DeepSeek acco
 <a id="add-the-deepseek-agent"></a>
 ## Add the DeepSeek agent
 
-The opt-in [DeepSeek overlay](../overlays/ade-deepseek.overlay.yml) brings back DeepSeek Harness's own agent next to the external agents, so a Session can use DeepSeek models with an API key. Apply it after the ADE overlay, with `npx seeker-ade --deepseek`, or `pnpm seeker --deepseek` from a checkout.
+Turn on **DeepSeek Harness** in **Settings → Agents & providers** and save. This applies the [DeepSeek overlay](../overlays/ade-deepseek.overlay.yml) alongside your external agents. To enable it for a single launch, use `npx seeker-ade --deepseek` or `pnpm seeker --deepseek` from a checkout. The switch stays on while that flag is active.
 
 - **Add the key.** Open **Settings**, then **Models**, and enter the key for **DeepSeek API**; the key is stored in the home's `.credentials.yaml`, never in an overlay. A `DEEPSEEK_API_KEY` variable in the environment that starts the Web UI works too. DeepSeek models are listed in the model picker only once a key is available.
 - **Use Agent teamwork.** Its switch is in DeepSeek Harness's own model menu, which the Seeker ADE picker covers. To reach it, set `disabled: true` on the row `ui-model-picker-seeker` in an overlay applied last, and restart the Web UI.
-- **Choose a preset with tools.** Start a DeepSeek Session with a preset that has tools, such as **Standard mode**; the **ADE** preset loads no tools, because external agents bring their own.
+- **Start a new Session.** Pick a direct DeepSeek model before sending the first message. Seeker loads Harness tools automatically. To switch between external agents and native Harness tools after the first message, start another Session.
 - **Get the tool settings back.** The overlay also brings back the **Shell**, **Agent loop**, and **Subagent** settings pages, the Subagents and Shared tasks sections of the Session panel, and **Computer use**, which the DeepSeek agent's tools use, and the **Personalized recommendations** switch under **General**.
 
 A DeepSeek Session sends its conversation, including the files and command output its tools read, to the DeepSeek API. Each request also carries the [request headers](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/deepseek-llm-api-wire-extensions.md#request-headers) the DeepSeek adapter always adds: the app version, an anonymous identifier stored in the home, and the Session id. The rows that upload Session logs and plugin lists, telemetry, feedback, the DeepSeek account, and DeepSeek web search stay off. The overlay also records the Models page's first-run preview notice, which describes DeepSeek Harness releases, as read.

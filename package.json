@@ -25,6 +25,7 @@
     "@deepseek-ai/cordis-plugin-include": "catalog:",
     "@deepseek-ai/cordis-plugin-loader": "catalog:",
     "@deepseek-ai/dsh": "catalog:",
+    "@deepseek-ai/dsh-agent-settings": "workspace:*",
     "@deepseek-ai/dsh-agent": "catalog:",
     "@deepseek-ai/dsh-agent-loop-testkit": "catalog:",
     "@deepseek-ai/dsh-agent-preset-registry": "catalog:",

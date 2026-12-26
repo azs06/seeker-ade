@@ -21,7 +21,7 @@ import { execa } from 'execa'
 import { PATCHED, patchedDirectory, root } from './patched.ts'
 
 /** Seeker ADE's own plugins by package directory below `packages/`. */
-export const PLUGINS = ['llm-acp', 'ui-brand-seeker', 'ui-model-picker-seeker', 'network-access']
+export const PLUGINS = ['llm-acp', 'ui-brand-seeker', 'ui-model-picker-seeker', 'network-access', 'agent-settings']
 
 /** Manifest fields read from a package. */
 interface Manifest {

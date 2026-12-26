@@ -17,6 +17,7 @@
     "types": ["node"],
     // Plugins compile against the patched Harness packages they run with.
     "paths": {
+      "@deepseek-ai/dsh-agent-settings/types": ["./packages/agent-settings/src/types.ts"],
       "@deepseek-ai/dsh-api-workspace-controller": ["./.build/dsh-api-workspace-controller/src/index.ts"],
       "@deepseek-ai/dsh-client-ui-commands/client": ["./.build/dsh-client-ui-commands/src/client/index.ts"],
       "@deepseek-ai/dsh-client-ui-conversation": ["./.build/dsh-client-ui-conversation/src/index.ts"],

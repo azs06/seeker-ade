@@ -21,6 +21,7 @@ The Web UI starts at `http://127.0.0.1:3080` and opens in the default browser. T
 | [`packages/llm-acp`](packages/llm-acp/README.md) | Offers each ACP agent's models, shows its commands and diffs as cards, resumes its sessions, and lets one agent ask others for help |
 | [`packages/ui-model-picker-seeker`](packages/ui-model-picker-seeker/README.md) | Agents, models, and reasoning efforts side by side, with favorites |
 | [`packages/ui-brand-seeker`](packages/ui-brand-seeker/README.md) | Name, dolphin mark, and home page greeting |
+| [`packages/agent-settings`](packages/agent-settings) | Manages ACP commands, the default provider and direct DeepSeek access in **Settings** |
 | [`packages/network-access`](packages/network-access/README.md) | Switches in **Settings** that open the Web UI to the local network or Tailscale |
 | [`overlays/`](overlays/ade.overlay.yml) | The `dsh` configuration that adds these plugins and turns off what external agents do not use |
 | `patches/` | Source changes to three `dsh` packages that have no extension point for them |

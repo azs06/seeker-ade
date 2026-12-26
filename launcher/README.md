@@ -16,7 +16,7 @@ Seeker ADE keeps its Sessions, sign-ins, and profiles in `~/.seeker` and creates
 
 To use Seeker ADE from your phone or another computer, open **Settings** > **Remote connection**, turn on **Tailscale** or **Local network**, and sign the device in on the same page. To turn one on for a single run, start with `--tailscale` or `--lan`. Tailscale is encrypted; the local network uses plain HTTP, so use it only on a network you trust. A signed-in device can run commands as you. The [guide](https://github.com/azs06/seeker-ade/blob/main/docs/guide.md#use-it-from-another-device) has the details.
 
-To also use DeepSeek models through DeepSeek Harness's own agent, run `npx seeker-ade --deepseek` and enter a DeepSeek API key under **Settings** > **Models**. The [guide](https://github.com/azs06/seeker-ade/blob/main/docs/guide.md) describes both modes and what each turns off.
+Open **Settings → Agents & providers** to choose a default, add an ACP command, or disable or remove providers. External agents use ADE automatically. For direct DeepSeek access, enable **DeepSeek Harness**, save, then enter your API key in **Settings → Models**. Choose a DeepSeek model in a new Session. The [guide](https://github.com/azs06/seeker-ade/blob/main/docs/guide.md) covers setup and the optional `--deepseek` flag.
 
 ## What you can do
 
@@ -30,7 +30,7 @@ At launch, Seeker ADE starts each agent once in the background to list its model
 
 ## What is inside
 
-This package starts the released `@deepseek-ai/dsh` with the Seeker ADE overlays. It carries seven plugins the release does not include in this form: the ACP agent adapter, the Seeker ADE brand, the model picker, network access, a Workspace controller that names the Documents folder, a chat page that shows the Seeker ADE greeting, and a slash command list that handles many agent commands at once. The last three replace released plugins, so an overlay that changes one of them names the row `seeker-workspace-controller`, `seeker-ui-conversation`, or `seeker-ui-commands`. The browser tab title and favicon come from the brand plugin at run time; the install icons and the name of an installed Web app are still DeepSeek Harness's.
+This package starts the released `@deepseek-ai/dsh` with the Seeker ADE overlays. It carries eight plugins the release does not include in this form: the ACP agent adapter, the Seeker ADE brand, the model picker, agent settings, network access, a Workspace controller that names the Documents folder, a chat page that shows the Seeker ADE greeting, and a slash command list that handles many agent commands at once. The last three replace released plugins, so an overlay that changes one of them names the row `seeker-workspace-controller`, `seeker-ui-conversation`, or `seeker-ui-commands`. The browser tab title and favicon come from the brand plugin at run time; the install icons and the name of an installed Web app are still DeepSeek Harness's.
 
 ## License
 
