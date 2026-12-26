@@ -1,0 +1,37 @@
+{
+  "meta": {
+    "title": "Agentes y proveedores",
+    "description": "Usa DeepSeek con herramientas de Harness. Configura la clave API en Ajustes → Modelos tras activarlo."
+  },
+  "panel": {
+    "title": "Agentes y proveedores",
+    "default": "Predeterminado para nuevas sesiones",
+    "agents": "Agentes externos",
+    "add": "Añadir proveedor",
+    "edit": "Editar",
+    "remove": "Quitar",
+    "restore": "Restaurar",
+    "name": "Nombre visible",
+    "id": "ID del proveedor",
+    "command": "Comando ACP",
+    "args": "Argumentos, uno por línea",
+    "save": "Guardar cambios",
+    "cancel": "Cancelar",
+    "direct": "Usa DeepSeek con herramientas de Harness. Configura la clave API en Ajustes → Modelos tras activarlo.",
+    "forced": "Activado con --deepseek para esta ejecución.",
+    "invalid": "Usa un ID único en minúsculas y elige un proveedor activo.",
+    "busy": "Espera a que terminen los turnos.",
+    "stale": "Los ajustes han cambiado. Cancela para recargar.",
+    "failed": "Revisa los proveedores e inténtalo de nuevo.",
+    "saved": "Cambios guardados",
+    "trust": "Usa solo comandos de confianza. Se ejecutan aquí al buscar modelos. No incluyas secretos en los argumentos.",
+    "load": "Cargando…",
+    "discover": "Detectar automáticamente",
+    "scanning": "Buscando…",
+    "scanFailed": "Error al buscar agentes. Vuelve a intentarlo.",
+    "review": "Encontrados en este equipo. Revisa los comandos antes de guardar.",
+    "noResults": "No se encontraron agentes en PATH. Añade un proveedor manualmente.",
+    "added": "Añadido",
+    "enable": "Activar"
+  }
+}

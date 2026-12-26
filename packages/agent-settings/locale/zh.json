@@ -1,0 +1,37 @@
+{
+  "meta": {
+    "title": "智能体与提供商",
+    "description": "直接使用 DeepSeek 和 Harness 工具。启用后在设置 → 模型中设置 API 密钥。"
+  },
+  "panel": {
+    "title": "智能体与提供商",
+    "default": "新会话默认项",
+    "agents": "外部智能体",
+    "add": "添加提供商",
+    "edit": "编辑",
+    "remove": "移除",
+    "restore": "恢复",
+    "name": "显示名称",
+    "id": "提供商 ID",
+    "command": "ACP 命令",
+    "args": "参数，每行一个",
+    "save": "保存更改",
+    "cancel": "取消",
+    "direct": "直接使用 DeepSeek 和 Harness 工具。启用后在设置 → 模型中设置 API 密钥。",
+    "forced": "本次由 --deepseek 启用。",
+    "invalid": "使用唯一的小写 ID 并选择已启用的默认项。",
+    "busy": "请等待当前任务完成。",
+    "stale": "设置已更改。取消以重新加载。",
+    "failed": "无法应用设置，请检查提供商后重试。",
+    "saved": "已保存",
+    "trust": "仅使用可信命令。发现模型时会在本机运行命令。请勿在参数中填写密钥。",
+    "load": "加载中…",
+    "discover": "自动发现",
+    "scanning": "正在扫描…",
+    "scanFailed": "扫描失败，请重试。",
+    "review": "已在此计算机上发现。保存前请检查命令。",
+    "noResults": "在 PATH 中未找到智能体。请手动添加提供商。",
+    "added": "已添加",
+    "enable": "启用"
+  }
+}

@@ -54,12 +54,17 @@ for (const directory of own) rmSync(join(directory, 'lib'), { recursive: true, f
 
 // The workspace-controller patch leaves its Remote methods alone, so the released descriptors still describe it.
 writeRemoteDescriptors(join(root, 'packages/network-access'))
+writeRemoteDescriptors(join(root, 'packages/agent-settings'))
 for (const file of ['typert.host.js', 'typert.remote-client.js', 'typert.remote-client.d.ts']) {
   cpSync(join(root, 'node_modules/@deepseek-ai', PATCHED['workspace-controller'], 'lib', file), join(patchedDirectory(PATCHED['workspace-controller']), 'lib', file))
 }
 
 const configs = [...own, ...patched].flatMap(directory => [
-  nodeBundle(directory, directory.endsWith('/llm-acp') ? ['src/index.ts', 'src/ultracode.ts'] : ['src/index.ts']),
+  nodeBundle(directory, [
+    'src/index.ts',
+    ...directory.endsWith('/llm-acp') ? ['src/ultracode.ts'] : [],
+    ...directory.endsWith('/agent-settings') ? ['src/providers.ts'] : [],
+  ]),
   clientBundle(directory),
 ])
 await Promise.all(configs.map(config => build({ ...config, config: false, tsconfig: join(root, 'tsconfig.client.json'), logLevel: 'warn' })))

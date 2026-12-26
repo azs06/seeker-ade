@@ -1,0 +1,37 @@
+{
+  "meta": {
+    "title": "Agents et fournisseurs",
+    "description": "Utilisez DeepSeek avec les outils Harness. Après activation, saisissez la clé API dans Paramètres → Modèles."
+  },
+  "panel": {
+    "title": "Agents et fournisseurs",
+    "default": "Par défaut pour les nouvelles sessions",
+    "agents": "Agents externes",
+    "add": "Ajouter un fournisseur",
+    "edit": "Modifier",
+    "remove": "Retirer",
+    "restore": "Restaurer",
+    "name": "Nom affiché",
+    "id": "ID du fournisseur",
+    "command": "Commande ACP",
+    "args": "Arguments, un par ligne",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "direct": "Utilisez DeepSeek avec les outils Harness. Après activation, saisissez la clé API dans Paramètres → Modèles.",
+    "forced": "Activé par --deepseek pour cette exécution.",
+    "invalid": "Utilisez un ID unique en minuscules et choisissez un fournisseur actif.",
+    "busy": "Attendez la fin des tours en cours.",
+    "stale": "Paramètres modifiés ailleurs. Annulez pour actualiser.",
+    "failed": "Vérifiez les fournisseurs et réessayez.",
+    "saved": "Modifications enregistrées",
+    "trust": "Utilisez des commandes fiables. La recherche de modèles les exécute ici. Ne mettez aucun secret dans les arguments.",
+    "load": "Chargement…",
+    "discover": "Détection automatique",
+    "scanning": "Recherche…",
+    "scanFailed": "Échec de la détection. Réessayez.",
+    "review": "Détectés sur cet ordinateur. Vérifiez les commandes avant d’enregistrer.",
+    "noResults": "Aucun agent trouvé dans PATH. Ajoutez un fournisseur manuellement.",
+    "added": "Ajouté",
+    "enable": "Activer"
+  }
+}

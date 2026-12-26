@@ -1,0 +1,37 @@
+{
+  "meta": {
+    "title": "Agents & providers",
+    "description": "Use DeepSeek directly with Harness tools. Set the API key in Settings → Models after enabling."
+  },
+  "panel": {
+    "title": "Agents & providers",
+    "default": "Default for new sessions",
+    "agents": "External agents",
+    "add": "Add provider",
+    "edit": "Edit",
+    "remove": "Remove",
+    "restore": "Restore",
+    "name": "Display name",
+    "id": "Provider ID",
+    "command": "ACP command",
+    "args": "Arguments, one per line",
+    "save": "Save changes",
+    "cancel": "Cancel",
+    "direct": "Use DeepSeek directly with Harness tools. Set the API key in Settings → Models after enabling.",
+    "forced": "Enabled by --deepseek for this run.",
+    "invalid": "Use a unique lowercase ID and choose an enabled default.",
+    "busy": "Wait for active turns to finish.",
+    "stale": "Settings changed elsewhere. Cancel to reload.",
+    "failed": "Could not apply settings. Check your providers and try again.",
+    "saved": "Changes saved",
+    "trust": "Use trusted commands only. Model discovery runs them on this computer. Keep secrets out of arguments.",
+    "load": "Loading…",
+    "discover": "Auto-discover",
+    "scanning": "Scanning…",
+    "scanFailed": "Could not scan for agents. Try again.",
+    "review": "Found on this computer. Review commands before saving.",
+    "noResults": "No agents found on PATH. Add a provider manually.",
+    "added": "Added",
+    "enable": "Enable"
+  }
+}

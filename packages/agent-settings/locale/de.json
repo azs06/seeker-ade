@@ -1,0 +1,37 @@
+{
+  "meta": {
+    "title": "Agenten und Anbieter",
+    "description": "DeepSeek direkt mit Harness-Werkzeugen verwenden. Nach Aktivierung den API-Schlüssel unter Einstellungen → Modelle eintragen."
+  },
+  "panel": {
+    "title": "Agenten und Anbieter",
+    "default": "Standard für neue Sitzungen",
+    "agents": "Externe Agenten",
+    "add": "Anbieter hinzufügen",
+    "edit": "Bearbeiten",
+    "remove": "Entfernen",
+    "restore": "Wiederherstellen",
+    "name": "Anzeigename",
+    "id": "Anbieter-ID",
+    "command": "ACP-Befehl",
+    "args": "Argumente, eines pro Zeile",
+    "save": "Änderungen speichern",
+    "cancel": "Abbrechen",
+    "direct": "DeepSeek direkt mit Harness-Werkzeugen verwenden. Nach Aktivierung den API-Schlüssel unter Einstellungen → Modelle eintragen.",
+    "forced": "Durch --deepseek aktiviert.",
+    "invalid": "Eindeutige ID in Kleinbuchstaben und aktiven Standard wählen.",
+    "busy": "Bitte laufende Aufgaben abwarten.",
+    "stale": "Einstellungen geändert. Zum Neuladen abbrechen.",
+    "failed": "Anbieter prüfen und erneut versuchen.",
+    "saved": "Gespeichert",
+    "trust": "Nur vertrauenswürdige Befehle nutzen. Die Modellsuche führt sie lokal aus. Keine Geheimnisse in Argumenten angeben.",
+    "load": "Laden…",
+    "discover": "Automatisch suchen",
+    "scanning": "Suche läuft…",
+    "scanFailed": "Suche fehlgeschlagen. Bitte erneut versuchen.",
+    "review": "Auf diesem Computer gefunden. Befehle vor dem Speichern prüfen.",
+    "noResults": "Keine Agenten im PATH gefunden. Anbieter manuell hinzufügen.",
+    "added": "Hinzugefügt",
+    "enable": "Aktivieren"
+  }
+}
