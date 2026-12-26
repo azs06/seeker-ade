@@ -27,6 +27,9 @@ export const inject = ['llm', 'subprocess']
  */
 export type PermissionPolicy = 'ask' | 'allow' | 'reject'
 
+/** How a route gives the agent the team tool server. */
+export type ToolServerDelivery = 'acp' | 'pi'
+
 /** One ACP agent exposed as a provider route. */
 export interface AgentRoute {
   /** Provider id on `ctx.llm`, for example `claude-code`. */
@@ -39,6 +42,8 @@ export interface AgentRoute {
   args: string[]
   /** Explicit environment for the agent, layered over the scrubbed parent environment. */
   env: Record<string, string>
+  /** How the team tool server reaches the agent: `acp` offers it in `session/new`; `pi` writes a temporary pi agent directory. */
+  toolServerDelivery?: ToolServerDelivery
   /** Answer policy for the agent's permission requests. */
   permission: PermissionPolicy
   /**
@@ -81,6 +86,7 @@ const AgentRoute: z<AgentRoute> = z.object({
   command: z.string().required().description('Executable that starts the agent ACP server on stdio.'),
   args: z.array(z.string()).default([]).description('Arguments passed to the command.'),
   env: z.dict(z.string()).default({}).description('Explicit environment for the agent, layered over the credential-scrubbed parent environment.'),
+  toolServerDelivery: z.union(['acp', 'pi'] as const satisfies readonly ToolServerDelivery[]).default('acp').description('How the team tool server reaches the agent: acp offers it in session/new; pi writes a temporary pi agent directory because pi-acp ignores ACP MCP servers.'),
   permission: z.union(['ask', 'allow', 'reject'] as const).default('ask').description('Answer policy for the agent permission requests.'),
   contextWindow: z.natural().min(1).default(1_000_000).description('Context window in tokens reported to the Harness; the agent manages its own context.'),
 })

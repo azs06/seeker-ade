@@ -16,6 +16,7 @@
  * - `FAKE_IGNORE_EOF=1` — stay alive after stdin closes, until a signal.
  * - `FAKE_LATE_PERMISSION` — once `<path>.go` exists after an answer, request permission between prompts; write the outcome to `<path>`.
  * - `FAKE_PID_FILE` — write this process id to the path at startup.
+ * - `FAKE_ENV_FILE` — write the pi environment at startup, for tests of pi tool-server delivery.
  *
  * Each answer streams a thought, a tool call, a plan, and text naming the
  * prompt count, the block count, the session cwd, and the first block's text.
@@ -37,6 +38,12 @@ let cwd = ''
 let cancel: ((reason: StopReason) => void) | undefined
 
 if (process.env.FAKE_PID_FILE !== undefined) writeFileSync(process.env.FAKE_PID_FILE, String(process.pid))
+if (process.env.FAKE_ENV_FILE !== undefined) {
+  writeFileSync(process.env.FAKE_ENV_FILE, JSON.stringify({
+    piAgentDir: process.env.PI_CODING_AGENT_DIR,
+    teamHeader: process.env.DSH_ACP_TEAM_HEADER_0,
+  }))
+}
 if (process.env.FAKE_IGNORE_EOF === '1') setInterval(() => { /* stay alive until a signal */ }, 1000)
 
 const app = createAcpAgentApp({ name: 'fake-acp-agent' })

@@ -429,6 +429,7 @@ export class AcpAgentAdapter extends LlmAdapter {
       command: route.command,
       args: route.args,
       env: route.env,
+      ...route.toolServerDelivery === undefined ? {} : { toolServerDelivery: route.toolServerDelivery },
       disposeEofGraceMs: this.config.disposeEofGraceMs,
       disposeGraceMs: this.config.disposeGraceMs,
       cancelGraceMs: this.config.cancelGraceMs,

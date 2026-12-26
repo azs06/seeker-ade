@@ -49,6 +49,7 @@ The [ADE guide](../../docs/guide.md) starts the Web UI with a ready overlay that
             name: pi
             command: npx
             args: ['-y', 'pi-acp']
+            toolServerDelivery: pi
           - provider: opencode
             name: opencode
             command: opencode
@@ -71,6 +72,7 @@ From a source checkout, pass the patch to the Web profile with `pnpm dsh web --p
 | `agents[].command` | required | Executable that serves ACP on stdio |
 | `agents[].args` | `[]` | Arguments for `command` |
 | `agents[].env` | `{}` | Explicit environment, layered over the credential-scrubbed parent environment |
+| `agents[].toolServerDelivery` | `acp` | How the team tool server reaches the agent: `acp` offers it in `session/new`; `pi` writes a temporary pi agent directory because pi-acp ignores ACP MCP servers |
 | `agents[].permission` | `ask` | `ask` routes each permission request to the Harness approval prompt; `allow` selects the agent's allow option; `reject` declines |
 | `agents[].contextWindow` | `1000000` | Context window in tokens reported to the Harness; the agent manages its own context, so the value only keeps the Harness from compacting the stored transcript before a model switch |
 | `disposeEofGraceMs` | `6000` | Time an agent gets to exit after its input closes |
@@ -182,7 +184,7 @@ Managed by the agent and its provider; the Harness adds only append-only turns t
 
 #### What the model sees
 
-The external agent sees a tool server named `teammates` with three tools and a short instruction that a name such as `@opus` is an agent or model, not a file. An asked agent receives a sentence that names the asking agent and says whether it may change files, followed by the task. The asking agent receives one section per answer, each up to `maxToolOutputChars` characters.
+The external agent sees a tool server named `teammates` with three tools and a short instruction that a name such as `@opus` is an agent or model, not a file. Most agents receive it in `session/new`; pi-acp ignores ACP tool servers, so its route uses `toolServerDelivery: pi` to mirror the user's pi agent directory in a temporary one and add `teammates` to its copied `mcp.json`. An asked agent receives a sentence that names the asking agent and says whether it may change files, followed by the task. The asking agent receives one section per answer, each up to `maxToolOutputChars` characters.
 
 #### Token effect
 
@@ -211,7 +213,6 @@ Calls append to the history. Selecting a Harness model removes `agent_tool` from
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Read-only is a request**: an agent whose own settings let it edit without asking can still change files while it reviews.
-- **pi can be asked but cannot ask**: its adapter accepts no tool servers.
 - **Images only**: files and other attachments are not forwarded; mention a path instead, and the agent reads it.
 - **Configured choices of the latest new session**: a project whose agent settings choose another model or effort changes the name and effort shown for the entry `agent` in every Session.
 - **Efforts of an unused model are a guess**: until a model has been used, the picker offers it the efforts and Ultracode of another model of the same agent. A choice the model does not accept is left out of the request and logged as a warning.
