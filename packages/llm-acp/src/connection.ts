@@ -26,6 +26,7 @@ import { LlmError } from '@deepseek-ai/dsh-llm'
 import type { SubprocessHandle, SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
 import { relayDiagnostics } from './diagnostics.ts'
 import { readOptions, type AgentOptions, type AgentSelect, type ConfiguredChoices } from './options.ts'
+import { withPiToolServer, type PiToolServer } from './pi-tool-server.ts'
 
 /** How much of a background agent's stderr a failure report may quote. */
 const DIAGNOSTIC_TAIL_BYTES = 2_048
@@ -50,6 +51,8 @@ export interface AcpConnectionSpec {
   readonly background?: boolean
   /** Tool server offered to the agent when it accepts one over HTTP. */
   readonly toolServer?: McpServer
+  /** How the tool server reaches the agent: `acp` offers it in `session/new`; `pi` writes a temporary pi agent directory. */
+  readonly toolServerDelivery?: 'acp' | 'pi'
   /** Remote session to continue when the agent can restore it. */
   readonly resume?: string
   /** Spawn through the subprocess seam. */
@@ -100,7 +103,8 @@ async function openSession(agent: ClientContext, spec: AcpConnectionSpec): Promi
     clientCapabilities: {},
   })
   const accepts = info.agentCapabilities?.mcpCapabilities?.http === true
-  const place: NewSessionRequest = { cwd: spec.cwd, mcpServers: accepts && spec.toolServer !== undefined ? [spec.toolServer] : [] }
+  const offers = accepts && spec.toolServer !== undefined && spec.toolServerDelivery !== 'pi'
+  const place: NewSessionRequest = { cwd: spec.cwd, mcpServers: offers ? [spec.toolServer] : [] }
   if (spec.resume !== undefined) {
     const capabilities = info.agentCapabilities
     const resumes = capabilities?.sessionCapabilities?.resume !== undefined && capabilities.sessionCapabilities.resume !== null
@@ -141,6 +145,7 @@ export class AcpConnection {
     session: OpenedSession,
     private readonly exited: Promise<never>,
     private readonly spec: AcpConnectionSpec,
+    private readonly cleanup: () => void,
   ) {
     this.sessionId = session.sessionId
     this.resumed = session.resumed
@@ -170,15 +175,27 @@ export class AcpConnection {
    */
   static async open(spec: AcpConnectionSpec, signal: AbortSignal): Promise<AcpConnection> {
     signal.throwIfAborted()
-    const child = spec.spawn({
-      argv: [spec.command, ...spec.args],
-      cwd: spec.cwd,
-      stdio: { stdin: 'pipe', stdout: 'pipe', stderr: spec.background === true ? { maxBytes: DIAGNOSTIC_TAIL_BYTES } : 'pipe' },
-      graceMs: spec.disposeGraceMs,
-      env: { ...spec.env },
-    })
+    let toolEnv: PiToolServer | undefined
+    const cleanup = (): void => { toolEnv?.dispose() }
+    if (spec.toolServer !== undefined && spec.toolServerDelivery === 'pi') {
+      toolEnv = withPiToolServer(spec.toolServer, spec.env)
+    }
+    let child: SubprocessHandle
+    try {
+      child = spec.spawn({
+        argv: [spec.command, ...spec.args],
+        cwd: spec.cwd,
+        stdio: { stdin: 'pipe', stdout: 'pipe', stderr: spec.background === true ? { maxBytes: DIAGNOSTIC_TAIL_BYTES } : 'pipe' },
+        graceMs: spec.disposeGraceMs,
+        env: { ...(toolEnv?.env ?? spec.env) },
+      })
+    } catch (error: unknown) {
+      cleanup()
+      throw error
+    }
     /* v8 ignore next 3 -- piped dispositions expose both streams by the subprocess seam contract. */
     if (child.stdin === undefined || child.stdout === undefined) {
+      cleanup()
       throw /* plain-error: the subprocess service returns every requested pipe, so a missing one is a defect. */ new Error('llm-acp: subprocess implementation dropped a piped protocol stream')
     }
     if (child.stderr !== undefined) relayDiagnostics(child.stderr, child.done)
@@ -220,7 +237,7 @@ export class AcpConnection {
     signal.addEventListener('abort', onAbort, { once: true })
     try {
       const session = await Promise.race([openSession(agent, spec), exited, aborted.promise])
-      const connection = new AcpConnection(child, agent, session, exited, spec)
+      const connection = new AcpConnection(child, agent, session, exited, spec, cleanup)
       // Only settings and commands matter here: a restored session replays its old messages first.
       for (const update of holder.early.values()) connection.receive(update)
       holder.early.clear()
@@ -231,6 +248,7 @@ export class AcpConnection {
         /* v8 ignore start -- the subprocess provider lost its managed range; the startup failure stays authoritative */
         .catch(() => { /* reported by the startup failure below */ })
       /* v8 ignore stop */
+      cleanup()
       const diagnostics = child.collected.stderr?.readFrom(0).text.trim() ?? ''
       // An agent that answered with an error has already named the cause.
       if (diagnostics === '' || error instanceof RequestError) throw error
@@ -358,7 +376,7 @@ export class AcpConnection {
    * @returns resolves once the process tree has exited.
    */
   dispose(): Promise<void> {
-    return (this.disposal ??= stopChild(this.child, this.spec.disposeEofGraceMs))
+    return (this.disposal ??= stopChild(this.child, this.spec.disposeEofGraceMs).finally(() => { this.cleanup() }))
   }
 }
 

@@ -29,6 +29,7 @@
             name: pi
             command: npx
             args: ['-y', 'pi-acp']
+            toolServerDelivery: pi
           - provider: opencode
             name: opencode
             command: opencode
