@@ -38,40 +38,37 @@ const OPENAI = 'M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357
     + '1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.9'
     + '46.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z'
 
-const GEMINI = 'M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 '
-    + '0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.3'
-    + '97 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351'
-    + '.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.'
-    + '003-.678z'
+const ANTIGRAVITY = 'M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1'
+    + 'c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z'
 
 const PI = 'M1 1h16.5v11H12v5.5H6.5V23H1V1zm5.5 5.5V12H12V6.5H6.5zM17.5 12H23v11h-5.5V12z'
 
 const OPENCODE = 'M16 6H8v12h8V6zm4 16H4V2h16v20z'
 
-/** Color washes over Gemini's blue star, each fading out along its line. */
-const GEMINI_WASHES = [
-  { x1: '7', x2: '11', y1: '15.5', y2: '12', color: '#08B962' },
-  { x1: '8', x2: '11.5', y1: '5.5', y2: '11', color: '#F94543' },
-  { x1: '3.5', x2: '9.94', y1: '13.5', y2: '12.81', color: '#FABC12' },
+/** Color washes over Antigravity's blue arch, each fading out along its line. */
+const ANTIGRAVITY_WASHES = [
+  { x1: '3', x2: '11', y1: '16', y2: '12', color: '#00B95C' },
+  { x1: '8', x2: '13', y1: '4', y2: '11', color: '#FBBC04' },
+  { x1: '18', x2: '13', y1: '5', y2: '12', color: '#FC413D' },
 ]
 
 function Logo({ path, fill = 'currentColor' }: { readonly path: string; readonly fill?: string }): ReactNode {
   return <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d={path} fill={fill} fillRule="evenodd" /></svg>
 }
 
-function GeminiLogo(): ReactNode {
+function AntigravityLogo(): ReactNode {
   const id = useId()
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
       <defs>
-        {GEMINI_WASHES.map(({ color, ...line }) => (
+        {ANTIGRAVITY_WASHES.map(({ color, ...line }) => (
           <linearGradient key={color} id={`${id}${color.slice(1)}`} gradientUnits="userSpaceOnUse" {...line}>
             <stop stopColor={color} /><stop offset="1" stopColor={color} stopOpacity="0" />
           </linearGradient>
         ))}
       </defs>
-      <path d={GEMINI} fill="#3186FF" />
-      {GEMINI_WASHES.map(({ color }) => <path key={color} d={GEMINI} fill={`url(#${id}${color.slice(1)})`} />)}
+      <path d={ANTIGRAVITY} fill="#3186FF" />
+      {ANTIGRAVITY_WASHES.map(({ color }) => <path key={color} d={ANTIGRAVITY} fill={`url(#${id}${color.slice(1)})`} />)}
     </svg>
   )
 }
@@ -85,7 +82,7 @@ export function agentLogo(provider: string): ReactNode {
   switch (provider) {
     case 'claude-code': return <Logo path={CLAUDE} fill="#D97757" />
     case 'codex': return <Logo path={OPENAI} />
-    case 'gemini': return <GeminiLogo />
+    case 'agy': return <AntigravityLogo />
     case 'pi': return <Logo path={PI} />
     case 'opencode': return <Logo path={OPENCODE} />
     case 'deepseek-official':

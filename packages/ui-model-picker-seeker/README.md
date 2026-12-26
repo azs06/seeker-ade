@@ -25,7 +25,7 @@ This package replaces the composer's model menu with one that shows agents, mode
 
 Start the Web UI with the ADE overlay. The composer button shows the agent's logo, the model in use, and its reasoning effort. It opens the picker:
 
-- **Agents** are on the left, below a star that opens the favorites. Claude Code, Codex, Gemini CLI, pi, opencode, and DeepSeek are shown by their logos, and any other agent by two letters of its name. The name is in the tooltip and above the agent's models.
+- **Agents** are on the left, below a star that opens the favorites. Claude Code, Codex, Antigravity, pi, opencode, and DeepSeek are shown by their logos, and any other agent by two letters of its name. The name is in the tooltip and above the agent's models.
 - **Models** of the selected agent are in the middle. An agent with more than seven models lists its first six and **Show more**; the complete list appears at once when the model in use would be left out. Typing in the search field searches the models of every agent.
 - **Reasoning** lists the efforts of the model in use and marks its default.
 - **Ultracode** is a switch below the efforts, shown for a Claude Code model that offers it. Until a model has been used, the switch follows the [agent's other models](../llm-acp/README.md#known-limitations-and-deferred-work). Off means off, whatever Claude Code's own settings say. It makes the agent work in multi-agent workflows by default, which uses more tokens. It applies from the next message, is saved with the Session, and stays on when another effort is chosen; choosing another model turns it off.

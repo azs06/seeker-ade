@@ -1,6 +1,6 @@
 # Seeker ADE
 
-Seeker ADE is an agent development environment: a Web UI that drives coding agents such as Claude Code, Codex, Gemini CLI, pi, and opencode over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, commands, and diffs, asks you to approve its permission requests, and keeps the conversation.
+Seeker ADE is an agent development environment: a Web UI that drives coding agents such as Claude Code, Codex, Antigravity, pi, and opencode over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Each agent runs its own model, tools, and context in the Session's working directory; the Web UI shows its replies, commands, and diffs, asks you to approve its permission requests, and keeps the conversation.
 
 Seeker ADE runs on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`), an open-source agent harness by DeepSeek AI in which everything is a plugin. It uses the released npm packages; this repository holds only what Seeker ADE adds. Seeker ADE is not affiliated with or endorsed by DeepSeek.
 

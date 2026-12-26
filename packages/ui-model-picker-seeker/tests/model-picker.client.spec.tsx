@@ -125,7 +125,7 @@ describe('trigger', () => {
 
 describe('agent marks', () => {
   it('draws the logo of a known agent and two letters for any other', () => {
-    const agents = ['claude-code', 'codex', 'gemini', 'pi', 'opencode', 'deepseek-official', 'deepseek-account', 'other-agent']
+    const agents = ['claude-code', 'codex', 'agy', 'pi', 'opencode', 'deepseek-official', 'deepseek-account', 'other-agent']
     setup({ groups: agents.map(id => ({ id, name: id, models: [] })) })
     open()
     const marks = screen.getAllByRole('tab').slice(1).map(tab => tab.querySelector('svg') === null ? tab.textContent : 'logo')

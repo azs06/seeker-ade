@@ -1,6 +1,6 @@
 # Seeker ADE
 
-Seeker ADE is a Web UI for coding agents that speak the Agent Client Protocol (ACP): Claude Code, Codex, Gemini CLI, pi, and opencode. It runs on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) and is not affiliated with or endorsed by DeepSeek. Source and documentation: [github.com/azs06/seeker-ade](https://github.com/azs06/seeker-ade).
+Seeker ADE is a Web UI for coding agents that speak the Agent Client Protocol (ACP): Claude Code, Codex, Antigravity, pi, and opencode. It runs on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) and is not affiliated with or endorsed by DeepSeek. Source and documentation: [github.com/azs06/seeker-ade](https://github.com/azs06/seeker-ade).
 
 ## Run
 
