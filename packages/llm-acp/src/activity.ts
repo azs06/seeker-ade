@@ -32,6 +32,29 @@ function commandText(rawInput: unknown): string | undefined {
   return script ?? command.join(' ')
 }
 
+/** Title of an Antigravity orchestration tool call reported with kind `other` instead of `think`. */
+function delegationTitle(title: string, rawInput: unknown): string | undefined {
+  switch (title) {
+    case 'Run invoke_subagent': {
+      const role = firstString(field(rawInput, 'Role'), field(rawInput, 'TypeName'))
+      return role !== undefined && role !== '' ? role : title
+    }
+    case 'Run run_workflow': {
+      const description = firstString(field(rawInput, 'Description'))
+      return description !== undefined && description !== '' ? description : title
+    }
+    case 'Run swarm': {
+      const action = firstString(field(rawInput, 'action'))
+      const subject = firstString(field(rawInput, 'name'), field(rawInput, 'title'))
+      if (action !== undefined && action !== '') {
+        return subject !== undefined && subject !== '' ? `swarm ${action}: ${subject}` : `swarm ${action}`
+      }
+      return title
+    }
+    default: return undefined
+  }
+}
+
 /** Remove one Markdown code fence that wraps the complete text without backtracking on large outputs. */
 function unfence(text: string): string {
   if (!text.startsWith('```')) return text
@@ -104,7 +127,7 @@ export class RemoteToolCall {
 
   /** Whether the call delegates to a subagent, whose own activity streams while it runs. */
   get delegates(): boolean {
-    return this.kind === 'think' || this.resolveTeam() !== undefined
+    return this.kind === 'think' || this.resolveTeam() !== undefined || delegationTitle(this.title, this.rawInput) !== undefined
   }
 
   /**
@@ -150,6 +173,8 @@ export class RemoteToolCall {
   describe(): AgentToolCall {
     const team = this.resolveTeam()
     if (team !== undefined) return { kind: 'think', title: team.title }
+    const delegated = delegationTitle(this.title, this.rawInput)
+    if (delegated !== undefined) return { kind: 'think', title: delegated }
     const command = this.kind === 'execute' ? commandText(this.rawInput) : undefined
     const paths = [...new Set([...this.paths, ...this.diffs().map(diff => diff.path)])]
     return {

@@ -41,6 +41,18 @@ describe('RemoteToolCall', () => {
     const { outcome } = await call({ status: 'completed', content: [{ type: 'diff', path: '/a', newText: 'x' }] }).settled
     expect(outcome.diffs).toEqual([{ path: '/a', oldText: null, newText: 'x' }])
   })
+
+  it.each([
+    ['Run invoke_subagent', { Role: 'Codebase Researcher', TypeName: 'research' }, 'Codebase Researcher'],
+    ['Run invoke_subagent', { TypeName: 'research' }, 'research'],
+    ['Run run_workflow', { Description: 'Audit packages' }, 'Audit packages'],
+    ['Run swarm', { action: 'add', name: 'worker' }, 'swarm add: worker'],
+    ['Run swarm', { action: 'status' }, 'swarm status'],
+  ])('treats %s as a delegating agent call', (title, rawInput, expected) => {
+    const remote = call({ kind: 'other', title, rawInput })
+    expect(remote.delegates).toBe(true)
+    expect(remote.describe()).toEqual({ kind: 'think', title: expected })
+  })
 })
 
 it('reads recorded facts and ignores malformed lists', () => {
