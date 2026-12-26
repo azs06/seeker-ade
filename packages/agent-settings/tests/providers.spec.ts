@@ -56,6 +56,9 @@ it('inherits renamed built-ins without reviving disabled or removed agents', () 
   expect(migrate([old, pi], 'gemini')).toMatchObject({ primary: 'agy', agents: [next, pi] })
   expect(migrate([{ ...old, enabled: false }, pi]).agents).toEqual([{ ...next, enabled: false }, pi])
   expect(migrate([pi]).agents).toEqual([pi])
+  const local = { ...next, command: '/bin/agy' }
+  expect(migrate([local, pi], 'agy')).toMatchObject({ primary: 'agy', agents: [next, pi] })
+  expect(migrate([old, { ...local, enabled: false }, pi]).agents).toEqual([{ ...next, enabled: false }, pi])
 })
 
 it('rejects reserved, duplicate, invalid, and inactive provider choices', () => {

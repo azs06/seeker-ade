@@ -9,6 +9,11 @@ export interface Provider {
   enabled: boolean
 }
 
+export interface Candidate {
+  agent: Provider
+  path: string
+}
+
 export interface Choices {
   agents: Provider[]
   deepseek: boolean

@@ -25,6 +25,13 @@
     "failed": "Could not apply settings. Check your providers and try again.",
     "saved": "Changes saved",
     "trust": "Use trusted commands only. Model discovery runs them on this computer. Keep secrets out of arguments.",
-    "load": "Loading…"
+    "load": "Loading…",
+    "discover": "Auto-discover",
+    "scanning": "Scanning…",
+    "scanFailed": "Could not scan for agents. Try again.",
+    "review": "Found on this computer. Review commands before saving.",
+    "noResults": "No agents found on PATH. Add a provider manually.",
+    "added": "Added",
+    "enable": "Enable"
   }
 }

@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { Choices, Provider, ProviderView } from '../types.ts'
+import type { Candidate, Choices, Provider, ProviderView } from '../types.ts'
 import css from './Providers.module.css'
 
 type Failure = 'busy' | 'invalid' | 'stale' | 'failed'
 export interface Injected {
+  discover: () => Promise<Candidate[] | undefined>
   read: () => Promise<ProviderView | undefined>
   save: (draft: Choices, revision: string) => Promise<ProviderView | Failure>
 }
@@ -15,9 +16,21 @@ const native = 'deepseek-official'
 const empty = (): Provider => ({ provider: '', name: '', command: '', args: [], enabled: true })
 
 /** Render the owner settings page. */
-export function Providers({ read, save, t }: PropsLocale<'adeProviders'> & Injected): ReactNode {
+export function Providers({ read, discover, save, t }: PropsLocale<'adeProviders'> & Injected): ReactNode {
   const [view, setView] = useState<ProviderView>()
   const [draft, setDraft] = useState<Choices>()
+  const [results, setResults] = useState<Candidate[]>()
+  const [scanning, setScanning] = useState(false)
+  const [scanFailed, setScanFailed] = useState(false)
+  const scan = async (): Promise<void> => {
+    setScanning(true)
+    setScanFailed(false)
+    setSaved(false)
+    const found = await discover().catch(() => undefined)
+    setResults(found)
+    setScanFailed(!found)
+    setScanning(false)
+  }
   const [editing, setEditing] = useState<number>()
   const nameField = useRef<HTMLInputElement>(null)
   useEffect(() => { nameField.current?.focus() }, [editing])
@@ -48,8 +61,8 @@ export function Providers({ read, save, t }: PropsLocale<'adeProviders'> & Injec
     setSaved(false)
     setFailure(undefined)
   }
-  const start = (index: number): void => {
-    setItem(agents[index] ?? empty())
+  const start = (index: number, initial = empty()): void => {
+    setItem(agents[index] ?? initial)
     setEditing(index)
     setFailure(undefined)
     setSaved(false)
@@ -97,7 +110,37 @@ export function Providers({ read, save, t }: PropsLocale<'adeProviders'> & Injec
         </div>
       </div>
       <fieldset disabled={saving || editingRow}>
-        <h3>{t('agents')}</h3>
+        <div className={css.heading}>
+          <h3>{t('agents')}</h3>
+          <button className={css.link} disabled={scanning} onClick={() => { void scan() }}>
+            {t(scanning ? 'scanning' : 'discover')}
+          </button>
+        </div>
+        {scanFailed && <p role="alert">{t('scanFailed')}</p>}
+        {results && <div className={css.card}>
+          <p className={css.hint} role="status">{t(results.length ? 'review' : 'noResults')}</p>
+          {results.map(({ agent, path }) => {
+            const builtin = view.builtins.some(row => row.provider === agent.provider)
+            const existing = agents.find(row => (builtin && row.provider === agent.provider)
+              || row.command === path || row.command === agent.provider)
+            const action = t(existing ? 'enable' : builtin ? 'restore' : 'add')
+            const add = (): void => {
+              if (existing) {
+                change({ ...draft, agents: agents.map(row => row === existing ? { ...row, enabled: true } : row) })
+              } else if (builtin) {
+                change({ ...draft, agents: [...agents, agent] })
+              } else {
+                const taken = agents.some(row => row.provider === agent.provider)
+                start(agents.length, taken ? { ...agent, provider: '' } : agent)
+              }
+            }
+            return <div className={css.row} key={path}>
+              <div className={css.identity}><strong>{existing?.name ?? agent.name}</strong><small>{path}</small></div>
+              {existing?.enabled ? <small>{t('added')}</small>
+                : <button className={css.link} aria-label={action + ' ' + (existing?.name ?? agent.name)} onClick={add}>{action}</button>}
+            </div>
+          })}
+        </div>}
         <div className={css.card}>
           {agents.map((agent, index) => (
             <div key={agent.provider} className={css.row}>

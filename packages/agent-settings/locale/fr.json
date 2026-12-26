@@ -25,6 +25,13 @@
     "failed": "Vérifiez les fournisseurs et réessayez.",
     "saved": "Modifications enregistrées",
     "trust": "Utilisez des commandes fiables. La recherche de modèles les exécute ici. Ne mettez aucun secret dans les arguments.",
-    "load": "Chargement…"
+    "load": "Chargement…",
+    "discover": "Détection automatique",
+    "scanning": "Recherche…",
+    "scanFailed": "Échec de la détection. Réessayez.",
+    "review": "Détectés sur cet ordinateur. Vérifiez les commandes avant d’enregistrer.",
+    "noResults": "Aucun agent trouvé dans PATH. Ajoutez un fournisseur manuellement.",
+    "added": "Ajouté",
+    "enable": "Activer"
   }
 }

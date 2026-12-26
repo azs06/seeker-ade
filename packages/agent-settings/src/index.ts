@@ -5,9 +5,10 @@ import { readProfilePatches, reconcileProfilePatches } from '@deepseek-ai/dsh-ap
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-typert-registry'
 import { choices, native, preferencesFor, providerLayer, replace } from './providers.ts'
-import type { Choices, ProviderView } from './types.ts'
+import { discoverAgents } from './discovery.ts'
+import type { Candidate, Choices, ProviderView } from './types.ts'
 
-export type { Choices, Provider, ProviderView } from './types.ts'
+export type { Candidate, Choices, Provider, ProviderView } from './types.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -40,6 +41,12 @@ export default class AgentSettings extends TypertRemoteService {
   @Remote
   read(): Promise<ProviderView> {
     return Promise.resolve(this.layer().view)
+  }
+
+  /** Scan only on an explicit request from the owner. */
+  @Remote
+  discover(): Promise<Candidate[]> {
+    return discoverAgents(this.layer().view.builtins)
   }
 
   /** Keep the last usable profile if the Loader cannot activate the edit. */

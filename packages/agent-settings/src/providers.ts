@@ -57,6 +57,13 @@ export function restoreProviders(text: string, builtins: Provider[], primary: st
   const migrate = (id: string): string => id === 'gemini' && ids.has('agy') && !ids.has(id) ? 'agy' : id
   const removed = new Set(saved.removed.map(migrate))
   const disabled = new Set(saved.disabled.map(migrate))
+  // A discovered command can become a built-in on upgrade. Its explicit state wins over a renamed predecessor.
+  for (const row of saved.custom) {
+    if (!ids.has(row.provider)) continue
+    removed.delete(row.provider)
+    if (row.enabled) disabled.delete(row.provider)
+    else disabled.add(row.provider)
+  }
   const agents = [
     ...builtins.filter(row => !removed.has(row.provider)).map(row => ({ ...row, enabled: !disabled.has(row.provider) })),
     ...saved.custom.filter(row => !ids.has(row.provider)),

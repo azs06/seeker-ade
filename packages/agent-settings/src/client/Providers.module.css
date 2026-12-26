@@ -25,3 +25,8 @@
 .page p[role=alert] { color:var(--dsw-alias-state-error-primary,#c33); }
 
 .mode { font-size:13px; font-weight:500; color:var(--dsw-alias-label-secondary); padding:4px 8px; white-space:nowrap; }
+
+.heading { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.page .hint { padding:12px 0; }
+.hint + .row { border-top:1px solid var(--dsw-alias-border-l2); }
+.row > small { color:var(--dsw-alias-label-secondary); }

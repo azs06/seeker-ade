@@ -25,6 +25,13 @@
     "failed": "Verifique os provedores e tente novamente.",
     "saved": "Alterações salvas",
     "trust": "Use apenas comandos confiáveis. A busca de modelos os executa aqui. Não inclua segredos nos argumentos.",
-    "load": "Carregando…"
+    "load": "Carregando…",
+    "discover": "Detectar automaticamente",
+    "scanning": "Procurando…",
+    "scanFailed": "Não foi possível procurar agentes. Tente novamente.",
+    "review": "Encontrados neste computador. Confira os comandos antes de salvar.",
+    "noResults": "Nenhum agente encontrado no PATH. Adicione um provedor manualmente.",
+    "added": "Adicionado",
+    "enable": "Ativar"
   }
 }

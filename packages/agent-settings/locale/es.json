@@ -25,6 +25,13 @@
     "failed": "Revisa los proveedores e inténtalo de nuevo.",
     "saved": "Cambios guardados",
     "trust": "Usa solo comandos de confianza. Se ejecutan aquí al buscar modelos. No incluyas secretos en los argumentos.",
-    "load": "Cargando…"
+    "load": "Cargando…",
+    "discover": "Detectar automáticamente",
+    "scanning": "Buscando…",
+    "scanFailed": "Error al buscar agentes. Vuelve a intentarlo.",
+    "review": "Encontrados en este equipo. Revisa los comandos antes de guardar.",
+    "noResults": "No se encontraron agentes en PATH. Añade un proveedor manualmente.",
+    "added": "Añadido",
+    "enable": "Activar"
   }
 }

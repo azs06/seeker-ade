@@ -60,6 +60,10 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
         const result = await scope.remote.adeProviders.read()
         return result.ok ? result.value : undefined
       },
+      discover: async () => {
+        const result = await scope.remote.adeProviders.discover()
+        return result.ok ? result.value : undefined
+      },
       save: async (choices, revision) => {
         const result = await scope.remote.adeProviders.save(choices, revision)
         if (result.ok) return result.value

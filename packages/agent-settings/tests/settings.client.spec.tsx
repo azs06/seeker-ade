@@ -10,9 +10,9 @@ afterEach(cleanup)
 
 const pi = { provider: 'pi', name: 'Pi', command: 'pi-acp', args: [], enabled: true }
 const view = { agents: [pi], builtins: [pi], primary: 'pi', deepseek: false, forced: false, revision: '1' }
-async function show() {
+async function show(discover: Parameters<typeof Providers>[0]['discover'] = async () => []) {
   const save = vi.fn(async () => view)
-  render(<Providers t={makeTranslate(en.panel)} read={async () => view} save={save} />)
+  render(<Providers discover={discover} t={makeTranslate(en.panel)} read={async () => view} save={save} />)
   await screen.findByText('Pi', { selector: 'strong' })
   return save
 }
@@ -53,4 +53,33 @@ it('shows a read-only mode and follows the provider through a rapid switch back'
   expect(screen.getByText('DeepSeek Harness')).toBeDefined()
   rerender(mode('codex'))
   expect(sync.mock.calls).toEqual([['ade'], ['standard'], ['ade']])
+})
+
+it('scans on demand and opens a new command for review before saving', async () => {
+  const agent = { provider: 'kiro-cli', name: 'Kiro CLI', command: '/bin/kiro-cli', args: ['acp'], enabled: true }
+  const discover = vi.fn(async () => [{ agent, path: agent.command }])
+  const save = await show(discover)
+  expect(discover).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('Auto-discover'))
+  await screen.findByText(agent.command)
+  fireEvent.click(screen.getByText('Add provider'))
+  expect(screen.getByDisplayValue(agent.command)).toBeDefined()
+  expect(screen.getByDisplayValue('acp')).toBeDefined()
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('Save changes'))
+  await screen.findByText('Changes saved')
+  expect(save).toHaveBeenCalledWith({ primary: 'pi', deepseek: false, agents: [pi, agent] }, '1')
+})
+
+it('keeps disabled agents disabled until explicitly enabled and handles a rescan', async () => {
+  const discover = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([{ agent: pi, path: '/bin/pi' }])
+  const save = await show(discover)
+  fireEvent.click(screen.getByRole('switch', { name: 'Pi' }))
+  fireEvent.click(screen.getByText('Auto-discover'))
+  await screen.findByText(en.panel.noResults)
+  fireEvent.click(screen.getByText('Auto-discover'))
+  fireEvent.click(await screen.findByText('Enable'))
+  expect(screen.getByText('Added')).toBeDefined()
+  expect(screen.getAllByRole('switch', { name: 'Pi' })).toHaveLength(1)
+  expect(save).not.toHaveBeenCalled()
 })
